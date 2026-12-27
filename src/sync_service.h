@@ -36,6 +36,7 @@ private:
     QString m_currentId;
     QString m_playerId;
     QString m_key;
+    bool m_active;
 };
 
 #endif

@@ -86,6 +86,19 @@ QVariantMap JournalBridge::markDiscovery(const QString& id, const QString& event
         path.constData(), idBytes.constData(), eventPointer, statusBytes.constData()));
 }
 
+QVariantMap JournalBridge::solveAltcha(const QVariantMap& challenge)
+{
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(challenge)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_solve_altcha(json.constData()));
+}
+
+QVariantMap JournalBridge::updatePlayer(const QVariantMap& fields)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(fields)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_journal_update_player(path.constData(), json.constData()));
+}
+
 QVariantMap JournalBridge::readSection(const QString& section) const
 {
     QFile file(m_journalPath);

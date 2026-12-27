@@ -14,6 +14,8 @@ char* cj_journal_add_card(const char* path, const unsigned char* data, size_t le
 char* cj_journal_remove(const char* path, const char* id);
 char* cj_journal_mark_discovery(const char* path, const char* id, const char* event_id, const char* status);
 char* cj_card_from_ndef(const unsigned char* data, size_t length);
+char* cj_solve_altcha(const char* challenge);
+char* cj_journal_update_player(const char* path, const char* update);
 void cj_free_string(char* pointer);
 }
 
@@ -29,6 +31,8 @@ public:
     QVariantMap addCard(const QByteArray& data, const QString& uid = QString(), int reads = -1);
     QVariantMap cardFromNdef(const QByteArray& data);
     QVariantMap markDiscovery(const QString& id, const QString& eventId, const QString& status);
+    QVariantMap solveAltcha(const QVariantMap& challenge);
+    QVariantMap updatePlayer(const QVariantMap& fields);
     QVariantMap player() const;
     QVariantMap settings() const;
 

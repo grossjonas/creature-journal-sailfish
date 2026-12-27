@@ -1,3 +1,4 @@
+pub mod altcha;
 pub mod collection;
 pub mod creature;
 pub mod creature_type;
@@ -7,6 +8,7 @@ pub mod ffi;
 pub mod journal;
 pub mod ndef;
 
+pub use altcha::solve_altcha;
 pub use collection::{CollectionEntry, CollectionRef, CreatureCollection};
 pub use creature::Creature;
 pub use creature_type::{CreatureType, CreatureTypes};

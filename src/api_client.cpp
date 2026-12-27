@@ -47,6 +47,43 @@ void ApiClient::getCollection(const QString& slug)
     });
 }
 
+void ApiClient::getChallenge()
+{
+    const QUrl url(QStringLiteral("https://creaturecards.de/api/challenge"));
+    send(QNetworkAccessManager::GetOperation, url, QByteArray(), QString(), [this](QNetworkReply* reply) {
+        if (reply->error() != QNetworkReply::NoError) {
+            emit requestFailed(reply->errorString());
+            return;
+        }
+        const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+        if (!document.isObject()) {
+            emit requestFailed(QStringLiteral("Invalid challenge response"));
+            return;
+        }
+        emit challengeLoaded(document.object().toVariantMap());
+    });
+}
+
+void ApiClient::newPlayer(const QString& altcha)
+{
+    QJsonObject body;
+    body.insert(QStringLiteral("altcha"), altcha);
+    const QUrl url(QStringLiteral("https://creaturecards.de/api/newPlayer"));
+    send(QNetworkAccessManager::PostOperation, url, QJsonDocument(body).toJson(QJsonDocument::Compact),
+        QString(), [this](QNetworkReply* reply) {
+            if (reply->error() != QNetworkReply::NoError) {
+                emit requestFailed(reply->errorString());
+                return;
+            }
+            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            if (!document.isObject()) {
+                emit requestFailed(QStringLiteral("Invalid registration response"));
+                return;
+            }
+            emit playerRegistered(document.object().toVariantMap());
+        });
+}
+
 void ApiClient::discover(const QString& playerId, const QString& key, const QString& creatureId,
     const QString& secret, const QString& uid, int readCount, qint64 scanTime)
 {

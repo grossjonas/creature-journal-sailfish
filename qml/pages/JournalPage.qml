@@ -58,6 +58,10 @@ Page {
                 onClicked: syncService.sync()
             }
             MenuItem {
+                text: qsTr("Player")
+                onClicked: pageStack.push(Qt.resolvedUrl("PlayerPage.qml"))
+            }
+            MenuItem {
                 text: qsTr("More")
                 onClicked: pageStack.push(Qt.resolvedUrl("MorePage.qml"))
             }
