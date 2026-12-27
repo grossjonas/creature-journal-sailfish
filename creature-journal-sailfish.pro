@@ -15,6 +15,7 @@ SOURCES += \
     src/journal_bridge.cpp \
     src/api_client.cpp \
     src/nfc_scanner.cpp \
+    src/player_service.cpp \
     src/sync_service.cpp
 
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
@@ -24,6 +25,7 @@ OTHER_FILES += qml/creature-journal-sailfish.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \
     qml/pages/MorePage.qml \
+    qml/pages/PlayerPage.qml \
     qml/cover/CoverPage.qml \
     rpm/creature-journal-sailfish.yaml \
     rpm/creature-journal-sailfish.spec \

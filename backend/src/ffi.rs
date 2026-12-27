@@ -1,10 +1,11 @@
 #![allow(clippy::missing_safety_doc)]
 
-use crate::journal::CreatureStorage;
+use crate::altcha::solve_altcha;
+use crate::journal::{CreatureStorage, JournalStore};
 use crate::ndef::creature_from_ndef;
 use crate::{CoreError, Creature};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 
@@ -168,6 +169,42 @@ pub unsafe extern "C" fn cj_card_from_ndef(data: *const u8, length: usize) -> *m
         let card = BASE64.encode(creature.to_bytes());
         creature.verified = creature.check_event_sig();
         Ok(json!({"card": card, "creature": creature_json(&creature)}))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_solve_altcha(challenge: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let challenge = unsafe { text(challenge) }?;
+        let challenge: Value = serde_json::from_str(&challenge)?;
+        Ok(Value::String(solve_altcha(&challenge)?))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_update_player(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let fields: Map<String, Value> = serde_json::from_str(&update)?;
+        let mut store = JournalStore::open(path);
+        {
+            let player = store.player_mut();
+            for (key, value) in fields {
+                if value.is_null() {
+                    player.remove(&key);
+                } else {
+                    player.insert(key, value);
+                }
+            }
+        }
+        store.save()?;
+        Ok(Value::Object(store.player_mut().clone()))
     })();
     respond(result)
 }

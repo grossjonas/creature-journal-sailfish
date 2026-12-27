@@ -4,7 +4,7 @@
 #include "journal_bridge.h"
 
 SyncService::SyncService(JournalBridge* journal, ApiClient* api, QObject* parent)
-    : QObject(parent), m_journal(journal), m_api(api), m_index(0), m_reported(0), m_failed(0)
+    : QObject(parent), m_journal(journal), m_api(api), m_index(0), m_reported(0), m_failed(0), m_active(false)
 {
     connect(m_api, &ApiClient::discoveryFinished, this, &SyncService::discoveryFinished);
     connect(m_api, &ApiClient::requestFailed, this, &SyncService::requestFailed);
@@ -12,6 +12,7 @@ SyncService::SyncService(JournalBridge* journal, ApiClient* api, QObject* parent
 
 void SyncService::sync()
 {
+    m_active = false;
     m_pending.clear();
     m_index = 0;
     m_reported = 0;
@@ -43,12 +44,14 @@ void SyncService::sync()
         emit syncFinished(0, 0);
         return;
     }
+    m_active = true;
     next();
 }
 
 void SyncService::next()
 {
     if (m_index >= m_pending.size()) {
+        m_active = false;
         emit syncFinished(m_reported, m_failed);
         return;
     }
@@ -87,6 +90,9 @@ void SyncService::next()
 
 void SyncService::discoveryFinished(const QVariantMap& reply)
 {
+    if (!m_active) {
+        return;
+    }
     const bool counted = reply.value(QStringLiteral("alreadyCounted")).toBool()
         || reply.value(QStringLiteral("discovered")).toBool();
     const QString status = counted ? QStringLiteral("counted") : QStringLiteral("rejected");
@@ -103,6 +109,9 @@ void SyncService::discoveryFinished(const QVariantMap& reply)
 
 void SyncService::requestFailed(const QString& message)
 {
+    if (!m_active) {
+        return;
+    }
     Q_UNUSED(message);
     ++m_failed;
     ++m_index;
