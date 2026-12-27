@@ -1,0 +1,140 @@
+name: Sailfish release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: SailfishOS ${{ matrix.target.tag }} ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { release: 5.1.0.11, tag: sfos5.1 }
+        arch: [aarch64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^Version:[[:space:]]*//p' rpm/creature-journal-sailfish.spec)
+          if [ "$version" != "${GITHUB_REF_NAME%%-*}" ]; then
+            echo "::error::rpm/creature-journal-sailfish.spec has Version $version, but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install Rust target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Build Rust core
+        run: cargo build --release --target aarch64-unknown-linux-gnu --manifest-path backend/Cargo.toml
+
+      - name: Tag the release with the SailfishOS version
+        run: sed -i 's/^\(Release:[[:space:]]*[^[:space:]]*\)$/\1.sfos5.1/' rpm/creature-journal-sailfish.spec
+
+      - name: Build RPM
+        run: |
+          mkdir -p RPMS && chmod 777 RPMS
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            coderus/sailfishos-platform-sdk-${{ matrix.arch }}:${{ matrix.target.release }} \
+            /bin/bash -ec '
+              mkdir -p ~/build
+              cp -r /workspace/. ~/build/
+              cd ~/build
+              rm -rf RPMS .git
+              mb2 -t SailfishOS-${{ matrix.target.release }}-${{ matrix.arch }} build
+              for f in RPMS/*.rpm; do
+                case "$f" in *-debuginfo-*|*-debugsource-*) ;; *) cp "$f" /workspace/RPMS/ ;; esac
+              done'
+          ls -l RPMS
+
+      - name: Check the package
+        run: |
+          sudo apt-get install -y --no-install-recommends rpm > /dev/null
+          version=$(sed -n 's/^Version:[[:space:]]*//p' rpm/creature-journal-sailfish.spec)
+          for f in RPMS/*.rpm; do
+            rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "$f"
+            case "$f" in
+              RPMS/creature-journal-sailfish-$version-*.sfos5.1.aarch64.rpm) ;;
+              *) echo "::error::$f has an unexpected package name"; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: creature-journal-sailfish-sfos5.1-aarch64
+          path: RPMS/*.rpm
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: RPMS
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd RPMS
+          sha256sum *.rpm > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: RPMS/*.rpm
+
+      - name: Release notes
+        run: |
+          {
+            echo '## Installing'
+            echo
+            echo 'For Jolla Phone (2026) and Sailfish OS 5.1 or later, install:'
+            echo
+            echo '`creature-journal-sailfish-*.sfos5.1.aarch64.rpm`'
+            echo
+            echo 'You can also add this repository in Harpoon.'
+          } > notes.md
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=
+          case "$GITHUB_REF_NAME" in *-*) prerelease=--prerelease ;; esac
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' |
+              while read -r asset; do gh release delete-asset "$GITHUB_REF_NAME" "$asset" -y; done
+            gh release upload "$GITHUB_REF_NAME" RPMS/*.rpm RPMS/SHA256SUMS
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" RPMS/*.rpm RPMS/SHA256SUMS \
+              --title "Creature Journal $GITHUB_REF_NAME" --notes-file notes.md --verify-tag $prerelease
+          fi

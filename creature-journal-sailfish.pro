@@ -6,7 +6,9 @@ QT += network
 RUST_TARGET = aarch64-unknown-linux-gnu
 RUST_MANIFEST = $$PWD/backend/Cargo.toml
 RUST_LIB = $$PWD/backend/target/$$RUST_TARGET/release/libcreature_journal_core.a
-system(cargo build --release --target $$RUST_TARGET --manifest-path $$RUST_MANIFEST)
+!exists($$RUST_LIB) {
+    system(cargo build --release --target $$RUST_TARGET --manifest-path $$RUST_MANIFEST)
+}
 
 SOURCES += \
     src/creature-journal-sailfish.cpp \
@@ -24,5 +26,6 @@ OTHER_FILES += qml/creature-journal-sailfish.qml \
     qml/pages/MorePage.qml \
     qml/cover/CoverPage.qml \
     rpm/creature-journal-sailfish.yaml \
+    rpm/creature-journal-sailfish.spec \
     creature-journal-sailfish.desktop \
     creature-journal-sailfish.png
