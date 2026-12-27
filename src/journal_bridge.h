@@ -1,0 +1,42 @@
+#ifndef JOURNALBRIDGE_H
+#define JOURNALBRIDGE_H
+
+#include <QObject>
+#include <QByteArray>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+#include <cstddef>
+
+extern "C" {
+char* cj_journal_list(const char* path);
+char* cj_journal_add_card(const char* path, const unsigned char* data, size_t length, const char* uid, int reads);
+char* cj_journal_remove(const char* path, const char* id);
+char* cj_journal_mark_discovery(const char* path, const char* id, const char* event_id, const char* status);
+char* cj_card_from_ndef(const unsigned char* data, size_t length);
+void cj_free_string(char* pointer);
+}
+
+class JournalBridge : public QObject
+{
+    Q_OBJECT
+public:
+    explicit JournalBridge(QObject* parent = nullptr);
+
+    Q_INVOKABLE QVariantList list() const;
+    Q_INVOKABLE bool remove(const QString& id);
+
+    QVariantMap addCard(const QByteArray& data, const QString& uid = QString(), int reads = -1);
+    QVariantMap cardFromNdef(const QByteArray& data);
+    QVariantMap markDiscovery(const QString& id, const QString& eventId, const QString& status);
+    QVariantMap player() const;
+    QVariantMap settings() const;
+
+private:
+    QVariantMap parseResponse(char* response) const;
+    QVariantMap readSection(const QString& section) const;
+
+    QString m_journalPath;
+};
+
+#endif
