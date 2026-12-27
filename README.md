@@ -12,8 +12,13 @@ The build requires the Sailfish SDK and the Rust `aarch64-unknown-linux-gnu` tar
 
 ```sh
 rustup target add aarch64-unknown-linux-gnu
+cargo build --release --target aarch64-unknown-linux-gnu --manifest-path backend/Cargo.toml
 sfdk build
 ```
+
+## Harpoon releases
+
+Pushing a version tag such as `0.1.0` builds an aarch64 RPM for Sailfish OS 5.1 and publishes it as a GitHub release asset for Harpoon. The package version in `rpm/creature-journal-sailfish.spec` must match the tag.
 
 ## Rust core tests
 
