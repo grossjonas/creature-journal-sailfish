@@ -1,0 +1,173 @@
+#![allow(clippy::missing_safety_doc)]
+
+use crate::journal::CreatureStorage;
+use crate::ndef::creature_from_ndef;
+use crate::{CoreError, Creature};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use serde_json::{json, Value};
+use std::ffi::{CStr, CString};
+use std::os::raw::{c_char, c_int};
+
+fn creature_json(creature: &Creature) -> Value {
+    let mut value = creature.to_json();
+    let object = value.as_object_mut().expect("creature JSON is an object");
+    object.insert("creature_id_hex".into(), json!(creature.creature_id_hex()));
+    object.insert("event_id_hex".into(), json!(creature.event_id_hex()));
+    object.insert("name".into(), json!(creature.name()));
+    object.insert("trait1".into(), json!(creature.trait1()));
+    object.insert("trait2".into(), json!(creature.trait2()));
+    object.insert("trait3".into(), json!(creature.trait3()));
+    object.insert("secret".into(), json!(creature.secret_str()));
+    object.insert("type".into(), json!(creature.card_type().name));
+    object.insert("is_team_card".into(), json!(creature.is_team_card()));
+    object.insert("is_valid".into(), json!(creature.is_valid()));
+    value
+}
+
+fn respond(result: Result<Value, CoreError>) -> *mut c_char {
+    let value = match result {
+        Ok(result) => json!({"ok": true, "result": result}),
+        Err(error) => json!({"ok": false, "error": error.to_string()}),
+    };
+    CString::new(value.to_string())
+        .unwrap_or_else(|_| CString::new("{\"ok\":false,\"error\":\"string error\"}").unwrap())
+        .into_raw()
+}
+
+unsafe fn text(pointer: *const c_char) -> Result<String, CoreError> {
+    if pointer.is_null() {
+        return Err(CoreError::InvalidCard("null string".into()));
+    }
+    Ok(unsafe { CStr::from_ptr(pointer) }
+        .to_string_lossy()
+        .into_owned())
+}
+
+unsafe fn bytes<'a>(pointer: *const u8, length: usize) -> Result<&'a [u8], CoreError> {
+    if length == 0 {
+        return Ok(&[]);
+    }
+    if pointer.is_null() {
+        return Err(CoreError::InvalidCard("null data".into()));
+    }
+    Ok(unsafe { std::slice::from_raw_parts(pointer, length) })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_free_string(pointer: *mut c_char) {
+    if !pointer.is_null() {
+        drop(unsafe { CString::from_raw(pointer) });
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_list(path: *const c_char) -> *mut c_char {
+    let result = unsafe { text(path) }.map(|path| {
+        let storage = CreatureStorage::open(path);
+        Value::Array(
+            storage
+                .get_all_creatures()
+                .into_iter()
+                .map(creature_json)
+                .collect(),
+        )
+    });
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_add_card(
+    path: *const c_char,
+    data: *const u8,
+    length: usize,
+    uid: *const c_char,
+    reads: c_int,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let data = unsafe { bytes(data, length) }?;
+        let uid = if uid.is_null() {
+            None
+        } else {
+            Some(unsafe { text(uid) }?)
+        };
+        let reads = (reads >= 0).then_some(reads as u32);
+        let mut storage = CreatureStorage::open(path);
+        let mut creature = Creature::from_bytes(data)?;
+        creature.verified = creature.check_event_sig();
+        if let Some(existing) = storage.get_creature(&creature.creature_id_hex()).cloned() {
+            creature.found.extend(existing.found);
+            creature.note = existing.note;
+            creature.favourite = existing.favourite;
+            creature.favourite_pending = existing.favourite_pending;
+        }
+        creature.note_scan(uid.as_deref(), reads);
+        storage.add_creature(creature.clone())?;
+        Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_remove(path: *const c_char, id: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let id = unsafe { text(id) }?;
+        let mut storage = CreatureStorage::open(path);
+        storage.remove_creature(&id)?;
+        Ok(json!({"removed": true}))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_mark_discovery(
+    path: *const c_char,
+    id: *const c_char,
+    event_id: *const c_char,
+    status: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let id = unsafe { text(id) }?;
+        let event_id = if event_id.is_null() {
+            None
+        } else {
+            Some(unsafe { text(event_id) }?)
+        };
+        let status = unsafe { text(status) }?;
+        let mut storage = CreatureStorage::open(path);
+        let mut creature = storage
+            .get_creature(&id)
+            .cloned()
+            .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
+        let discovery = creature
+            .found
+            .iter_mut()
+            .find(|discovery| discovery.is_pending())
+            .ok_or_else(|| CoreError::InvalidCard("no pending discovery".into()))?;
+        match status.as_str() {
+            "counted" => discovery.count_for(event_id.as_deref()),
+            "rejected" => {
+                discovery.set_event_id(event_id.as_deref());
+                discovery.sync_status = crate::DiscoverySyncStatus::Rejected;
+            }
+            _ => return Err(CoreError::InvalidCard("invalid discovery status".into())),
+        }
+        storage.add_creature(creature.clone())?;
+        Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_card_from_ndef(data: *const u8, length: usize) -> *mut c_char {
+    let result = (|| {
+        let data = unsafe { bytes(data, length) }?;
+        let mut creature = creature_from_ndef(data)?;
+        let card = BASE64.encode(creature.to_bytes());
+        creature.verified = creature.check_event_sig();
+        Ok(json!({"card": card, "creature": creature_json(&creature)}))
+    })();
+    respond(result)
+}

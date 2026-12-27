@@ -1,0 +1,179 @@
+use crate::creature::Creature;
+use crate::error::CoreError;
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct JournalStore {
+    pub file: PathBuf,
+    data: Map<String, Value>,
+}
+
+impl JournalStore {
+    pub const FILE_NAME: &'static str = "journal.json";
+    pub const VERSION: i64 = 6;
+
+    pub fn open(file: impl Into<PathBuf>) -> Self {
+        let file = file.into();
+        let data = Self::read(&file);
+        Self { file, data }
+    }
+
+    fn read(file: &Path) -> Map<String, Value> {
+        let Ok(text) = fs::read_to_string(file) else {
+            return Map::new();
+        };
+        match serde_json::from_str::<Value>(&text) {
+            Ok(Value::Object(data)) => data,
+            _ => Map::new(),
+        }
+    }
+
+    fn section_mut(&mut self, name: &str) -> &mut Map<String, Value> {
+        let value = self
+            .data
+            .entry(name.to_owned())
+            .or_insert_with(|| Value::Object(Map::new()));
+        if !value.is_object() {
+            *value = Value::Object(Map::new());
+        }
+        value.as_object_mut().expect("section is an object")
+    }
+
+    pub fn creatures(&self) -> Option<&Map<String, Value>> {
+        self.data.get("creatures").and_then(Value::as_object)
+    }
+
+    pub fn creatures_mut(&mut self) -> &mut Map<String, Value> {
+        self.section_mut("creatures")
+    }
+
+    pub fn player_mut(&mut self) -> &mut Map<String, Value> {
+        self.section_mut("player")
+    }
+
+    pub fn settings_mut(&mut self) -> &mut Map<String, Value> {
+        self.section_mut("settings")
+    }
+
+    pub fn collections_mut(&mut self) -> &mut Vec<Value> {
+        let value = self
+            .data
+            .entry("collections".to_owned())
+            .or_insert_with(|| Value::Array(Vec::new()));
+        if !value.is_array() {
+            *value = Value::Array(Vec::new());
+        }
+        value.as_array_mut().expect("collections is an array")
+    }
+
+    pub fn save(&mut self) -> Result<(), CoreError> {
+        self.data.insert("version".into(), json!(Self::VERSION));
+        let temporary = PathBuf::from(format!("{}.new", self.file.display()));
+        let encoded = serde_json::to_string(&Value::Object(self.data.clone()))?;
+        {
+            let mut file = fs::File::create(&temporary)?;
+            use std::io::Write;
+            file.write_all(encoded.as_bytes())?;
+            file.sync_all()?;
+        }
+        fs::rename(temporary, &self.file)?;
+        Ok(())
+    }
+
+    pub fn replace_with(&mut self, journal: Map<String, Value>) -> Result<(), CoreError> {
+        self.data = journal;
+        self.save()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CreatureStorage {
+    pub store: JournalStore,
+    creatures: BTreeMap<String, Creature>,
+}
+
+impl CreatureStorage {
+    pub fn new(store: JournalStore) -> Self {
+        let mut storage = Self {
+            store,
+            creatures: BTreeMap::new(),
+        };
+        storage.reload();
+        storage
+    }
+
+    pub fn open(file: impl Into<PathBuf>) -> Self {
+        Self::new(JournalStore::open(file))
+    }
+
+    pub fn reload(&mut self) {
+        self.creatures.clear();
+        let entries = self.store.creatures().cloned().unwrap_or_default();
+        for (_, entry) in entries {
+            let creature = match entry {
+                Value::Object(_) => Creature::from_json(&entry).ok(),
+                Value::String(encoded) => BASE64
+                    .decode(encoded)
+                    .ok()
+                    .and_then(|data| Creature::from_storage_bytes(&data).ok()),
+                _ => None,
+            };
+            if let Some(creature) = creature {
+                self.creatures.insert(creature.creature_id_hex(), creature);
+            }
+        }
+    }
+
+    pub fn get_creature(&self, id: &str) -> Option<&Creature> {
+        self.creatures.get(id)
+    }
+
+    pub fn get_creature_mut(&mut self, id: &str) -> Option<&mut Creature> {
+        self.creatures.get_mut(id)
+    }
+
+    pub fn get_all_creatures(&self) -> Vec<&Creature> {
+        let mut creatures = self.creatures.values().collect::<Vec<_>>();
+        creatures.sort_by_key(|creature| creature.creature_id);
+        creatures
+    }
+
+    pub fn count(&self) -> usize {
+        self.creatures.len()
+    }
+
+    pub fn add_creature(&mut self, creature: Creature) -> Result<(), CoreError> {
+        self.creatures.insert(creature.creature_id_hex(), creature);
+        self.save_changes()
+    }
+
+    pub fn remove_creature(&mut self, id: &str) -> Result<(), CoreError> {
+        self.creatures.remove(id);
+        self.save_changes()
+    }
+
+    pub fn save_changes(&mut self) -> Result<(), CoreError> {
+        let section = self.store.creatures_mut();
+        section.clear();
+        for (id, creature) in &self.creatures {
+            section.insert(id.clone(), creature.to_json());
+        }
+        self.store.save()
+    }
+
+    pub fn pending_creatures(&self) -> Vec<&Creature> {
+        self.creatures
+            .values()
+            .filter(|creature| {
+                creature
+                    .found
+                    .iter()
+                    .any(|discovery| discovery.is_pending())
+            })
+            .collect()
+    }
+}
