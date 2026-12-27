@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Name=Creature Journal
+Icon=creature-journal-sailfish
+Exec=creature-journal-sailfish
+
+[X-SailJail]
+OrganizationName=org.grossjonas
+ApplicationName=creature-journal-sailfish
+Permissions=
