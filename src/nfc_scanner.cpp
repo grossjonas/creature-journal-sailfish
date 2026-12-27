@@ -23,7 +23,8 @@ void NfcScanner::scan()
     m_tempFile = QDir::tempPath() + QStringLiteral("/creature-journal-")
         + QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".bin");
     m_process = new QProcess(this);
-    connect(m_process, &QProcess::finished, this, &NfcScanner::processFinished);
+    connect(m_process, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
+        this, &NfcScanner::processFinished);
     connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         QFile::remove(m_tempFile);
         emit scanFailed(m_process->errorString());
@@ -54,6 +55,11 @@ void NfcScanner::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
         return;
     }
     const QVariantMap result = parsed.value(QStringLiteral("result")).toMap();
+    const QVariantMap creature = result.value(QStringLiteral("creature")).toMap();
+    if (creature.value(QStringLiteral("is_team_card")).toBool()) {
+        emit teamCardScanned(creature);
+        return;
+    }
     const QByteArray card = QByteArray::fromBase64(result.value(QStringLiteral("card")).toString().toUtf8());
     const QVariantMap saved = m_journal->addCard(card);
     if (!saved.value(QStringLiteral("ok")).toBool()) {

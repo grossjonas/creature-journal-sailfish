@@ -18,7 +18,7 @@ int main(int argc, char* argv[])
     ApiClient api;
     NfcScanner scanner(&journal);
     PlayerService playerService(&journal, &api);
-    SyncService sync(&journal, &api);
+    SyncService sync(&journal, &api, &playerService);
     view->rootContext()->setContextProperty(QStringLiteral("journalBridge"), &journal);
     view->rootContext()->setContextProperty(QStringLiteral("apiClient"), &api);
     view->rootContext()->setContextProperty(QStringLiteral("nfcScanner"), &scanner);

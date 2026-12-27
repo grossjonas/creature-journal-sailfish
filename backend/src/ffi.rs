@@ -1,6 +1,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 use crate::altcha::solve_altcha;
+use crate::collection::CollectionRef;
 use crate::journal::{CreatureStorage, JournalStore};
 use crate::ndef::creature_from_ndef;
 use crate::{CoreError, Creature};
@@ -142,14 +143,16 @@ pub unsafe extern "C" fn cj_journal_mark_discovery(
             .get_creature(&id)
             .cloned()
             .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
-        let discovery = creature
+        let discovery_index = creature
             .found
-            .iter_mut()
-            .find(|discovery| discovery.is_pending())
+            .iter()
+            .position(|discovery| discovery.is_pending())
             .ok_or_else(|| CoreError::InvalidCard("no pending discovery".into()))?;
         match status.as_str() {
-            "counted" => discovery.count_for(event_id.as_deref()),
+            "counted" => creature.found[discovery_index].count_for(event_id.as_deref()),
+            "merged" => creature.merge_discovery(discovery_index, event_id.as_deref()),
             "rejected" => {
+                let discovery = &mut creature.found[discovery_index];
                 discovery.set_event_id(event_id.as_deref());
                 discovery.sync_status = crate::DiscoverySyncStatus::Rejected;
             }
@@ -179,6 +182,86 @@ pub unsafe extern "C" fn cj_solve_altcha(challenge: *const c_char) -> *mut c_cha
         let challenge = unsafe { text(challenge) }?;
         let challenge: Value = serde_json::from_str(&challenge)?;
         Ok(Value::String(solve_altcha(&challenge)?))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_update_collections(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let refs: Vec<Value> = serde_json::from_str(&update)?;
+        let mut store = JournalStore::open(path);
+        store.merge_collections(&refs);
+        store.save()?;
+        Ok(Value::Array(store.collections_mut().clone()))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_set_favourite(
+    path: *const c_char,
+    id: *const c_char,
+    favourite: c_int,
+    pending: c_int,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let id = unsafe { text(id) }?;
+        let mut storage = CreatureStorage::open(path);
+        let creature = storage
+            .get_creature_mut(&id)
+            .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
+        creature.favourite = favourite != 0;
+        creature.favourite_pending = pending != 0;
+        let creature = creature.clone();
+        storage.add_creature(creature.clone())?;
+        Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_set_collections(
+    path: *const c_char,
+    id: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let id = unsafe { text(id) }?;
+        let update = unsafe { text(update) }?;
+        let refs: Vec<Value> = serde_json::from_str(&update)?;
+        let mut storage = CreatureStorage::open(path);
+        let creature = storage
+            .get_creature_mut(&id)
+            .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
+        creature.collections = CollectionRef::list_from(&refs);
+        let creature = creature.clone();
+        storage.add_creature(creature.clone())?;
+        Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_join_team(
+    path: *const c_char,
+    card: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let card = unsafe { text(card) }?;
+        let card: Value = serde_json::from_str(&card)?;
+        let creature = Creature::from_json(&card)?;
+        let mut storage = CreatureStorage::open(path);
+        let creature = storage.join_team(creature)?;
+        Ok(creature_json(&creature))
     })();
     respond(result)
 }
