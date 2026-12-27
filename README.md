@@ -4,7 +4,14 @@ Native Sailfish OS port of [Creature Journal](https://codeberg.org/Mysteryhack/c
 
 ## Status
 
-Initial Qt/QML project skeleton. The upstream Flutter app's storage, API, synchronization and NFC logic still need to be ported.
+Initial Qt/QML project skeleton plus a Rust core for card parsing, creature models, collections and journal storage. The QML pages, API synchronization and NFC scanning still need to be ported.
+
+## Rust core tests
+
+```sh
+cd backend
+cargo test
+```
 
 ## Upstream and license
 
