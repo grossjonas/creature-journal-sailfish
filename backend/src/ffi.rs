@@ -19,6 +19,7 @@ fn creature_json(creature: &Creature) -> Value {
     object.insert("creature_id_hex".into(), json!(creature.creature_id_hex()));
     object.insert("event_id_hex".into(), json!(creature.event_id_hex()));
     object.insert("card_type".into(), json!(creature.card_type));
+    object.insert("resolved_type_id".into(), json!(creature.card_type().id));
     object.insert("name".into(), json!(creature.name()));
     object.insert("trait1".into(), json!(creature.trait1()));
     object.insert("trait2".into(), json!(creature.trait2()));

@@ -1,18 +1,58 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components" as Components
+import "../components/AlbumLogic.js" as AlbumLogic
 
 Page {
     id: page
     allowedOrientations: Orientation.All
     property var player: playerService.player()
     property string statusText: ""
+    property var creatures: []
+    property var statistics: ({ total: 0, verified: 0, unverified: 0, favouriteCount: 0, typeAlbums: [], eventAlbums: [] })
+
+    function reload() {
+        creatures = journalBridge.list()
+        statistics = AlbumLogic.buildStatistics(creatures, eventCache)
+    }
+
+    function openAlbum(album) {
+        if (album.count <= 0) {
+            return
+        }
+        var label = album.label || album.name || album.id
+        var emptyText = album.emptyText
+        if (!emptyText) {
+            emptyText = album.kind === "event"
+                ? qsTr("No creatures found for %1").arg(label)
+                : qsTr("No creatures of type %1").arg(label)
+        }
+        pageStack.push(Qt.resolvedUrl("JournalPage.qml"), {
+            albumKind: album.kind,
+            albumValue: album.id,
+            albumTitle: label,
+            albumEmptyText: emptyText
+        })
+    }
+
+    function openFavourites() {
+        openAlbum({
+            kind: "favourites",
+            id: "favourites",
+            label: qsTr("Favourites"),
+            count: statistics.favouriteCount,
+            emptyText: qsTr("No favourites yet")
+        })
+    }
+
+    Component.onCompleted: reload()
 
     function eventLabel(eventId) {
         if (!eventId) {
             return ""
         }
         var event = eventCache.get(eventId)
-        if (!event) {
+        if (!event || !event.event_id) {
             return eventId
         }
         if (event.is_fallback) {
@@ -107,6 +147,66 @@ Page {
                     playerService.linkLegacyJournal()
                 }
             }
+            SectionHeader {
+                text: qsTr("Statistics")
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: page.width - 2 * Theme.horizontalPageMargin
+                text: qsTr("Creatures discovered: %1").arg(statistics.total)
+                color: Theme.primaryColor
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: page.width - 2 * Theme.horizontalPageMargin
+                text: qsTr("Verified: %1").arg(statistics.verified)
+                color: Theme.secondaryColor
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: page.width - 2 * Theme.horizontalPageMargin
+                text: qsTr("Unverified: %1").arg(statistics.unverified)
+                color: Theme.secondaryColor
+            }
+            SectionHeader {
+                text: qsTr("Albums")
+            }
+            Components.AlbumRow {
+                albumLabel: qsTr("Favourites")
+                albumCount: statistics.favouriteCount
+                albumColor: "#ff5470"
+                albumEnabled: statistics.favouriteCount > 0
+                onClicked: page.openFavourites()
+            }
+            SectionHeader {
+                text: qsTr("Events")
+                visible: page.statistics.eventAlbums.length > 0
+            }
+            Repeater {
+                model: page.statistics.eventAlbums
+                delegate: Components.AlbumRow {
+                    albumLabel: modelData.label
+                    albumCount: modelData.count
+                    albumColor: Theme.highlightColor
+                    albumEnabled: modelData.count > 0
+                    onClicked: page.openAlbum(modelData)
+                }
+            }
+            SectionHeader {
+                text: qsTr("Types")
+                visible: page.statistics.typeAlbums.length > 0
+            }
+            Repeater {
+                model: page.statistics.typeAlbums
+                delegate: Components.AlbumRow {
+                    albumLabel: modelData.name
+                    albumCount: modelData.count
+                    albumColor: modelData.color
+                    albumEnabled: modelData.count > 0
+                    onClicked: page.openAlbum(modelData)
+                }
+            }
             Label {
                 id: status
                 x: Theme.horizontalPageMargin
@@ -151,5 +251,21 @@ Page {
         onRefreshFailed: function(message) {
             page.statusText = message
         }
+    }
+
+    Connections {
+        target: syncService
+        onCreatureChanged: page.reload()
+        onSyncFinished: function(reported, failed) {
+            page.reload()
+        }
+    }
+    Connections {
+        target: journalBridge
+        onJournalChanged: page.reload()
+    }
+    Connections {
+        target: eventCache
+        onEventsChanged: page.reload()
     }
 }

@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components" as Components
+import "../components/AlbumLogic.js" as AlbumLogic
 
 Page {
     id: page
@@ -11,6 +12,10 @@ Page {
     property string searchQuery: ""
     property string sortCriteria: "newest"
     property string filterMode: "all"
+    property string albumKind: ""
+    property string albumValue: ""
+    property string albumTitle: ""
+    property string albumEmptyText: ""
     property bool previewOpen: false
     property int pendingScanAction: 0
     property var pendingScanCreature: ({})
@@ -36,6 +41,13 @@ Page {
     }
 
     function matchesFilter(creature) {
+        if (albumKind) {
+            return AlbumLogic.creatureMatchesAlbum(creature, {
+                kind: albumKind,
+                id: albumValue,
+                name: albumTitle
+            }, eventCache)
+        }
         if (filterMode === "favourites") {
             return creature.favourite === true
         }
@@ -136,6 +148,9 @@ Page {
         if (searchQuery.length > 0) {
             return qsTr("No creatures found matching \"%1\"").arg(searchQuery)
         }
+        if (albumKind && albumEmptyText) {
+            return albumEmptyText
+        }
         if (filterMode === "favourites") {
             return qsTr("No favourites yet")
         }
@@ -184,7 +199,7 @@ Page {
             spacing: Theme.paddingLarge
 
             PageHeader {
-                title: qsTr("Creature Journal")
+                title: page.albumTitle || qsTr("Creature Journal")
             }
             TextField {
                 id: searchField
@@ -254,6 +269,7 @@ Page {
         }
         VerticalScrollDecorator { }
         PullDownMenu {
+            visible: page.albumKind.length === 0
             MenuItem {
                 text: qsTr("All creatures")
                 onClicked: page.setFilter("all")
@@ -369,6 +385,7 @@ Page {
 
     Connections {
         target: syncService
+        onCreatureChanged: page.reload()
         onSyncFinished: function(reported, failed) {
             page.reload()
             status.text = qsTr("Sync: %1 reported, %2 failed").arg(reported).arg(failed)
