@@ -7,7 +7,7 @@
 SyncService::SyncService(JournalBridge* journal, ApiClient* api, PlayerService* player, QObject* parent)
     : QObject(parent), m_journal(journal), m_api(api), m_player(player), m_index(0), m_favouriteIndex(0),
       m_reported(0), m_failed(0), m_currentFavouriteValue(false), m_favouriteRequestFromSync(false),
-      m_phase(Idle)
+      m_phase(Idle), m_singleDiscovery(false)
 {
     connect(m_api, &ApiClient::discoveryFinished, this, &SyncService::discoveryFinished);
     connect(m_api, &ApiClient::favouriteChanged, this, &SyncService::favouriteChanged);
@@ -43,6 +43,33 @@ void SyncService::sync()
     if (m_phase != Idle || !m_currentFavouriteId.isEmpty()) {
         return;
     }
+    m_singleDiscovery = false;
+    m_singleCreatureId.clear();
+    m_pending.clear();
+    m_favourites.clear();
+    m_index = 0;
+    m_favouriteIndex = 0;
+    m_reported = 0;
+    m_failed = 0;
+    m_currentId.clear();
+    m_currentFavouriteId.clear();
+    m_favouriteRequestFromSync = false;
+    if (!m_player->credentials(&m_playerId, &m_key)) {
+        m_phase = Register;
+        m_player->registerPlayer();
+        return;
+    }
+    startDiscoveries();
+}
+
+void SyncService::reportDiscovery(const QString& creatureId)
+{
+    if (m_phase != Idle || !m_currentFavouriteId.isEmpty()) {
+        emit syncFailed(QStringLiteral("Sync already running"));
+        return;
+    }
+    m_singleDiscovery = true;
+    m_singleCreatureId = creatureId;
     m_pending.clear();
     m_favourites.clear();
     m_index = 0;
@@ -71,6 +98,9 @@ void SyncService::startDiscoveries()
     for (const QVariant& value : creatures) {
         const QVariantMap creature = value.toMap();
         const QString id = creature.value(QStringLiteral("creature_id_hex")).toString();
+        if (m_singleDiscovery && id != m_singleCreatureId) {
+            continue;
+        }
         if (creature.value(QStringLiteral("is_team_card")).toBool()) {
             continue;
         }
@@ -94,6 +124,10 @@ void SyncService::next()
         return;
     }
     if (m_index >= m_pending.size()) {
+        if (m_singleDiscovery) {
+            finish();
+            return;
+        }
         m_favourites.clear();
         const QVariantList creatures = m_journal->list();
         for (const QVariant& value : creatures) {
@@ -418,6 +452,8 @@ void SyncService::finish()
         return;
     }
     m_phase = Idle;
+    m_singleDiscovery = false;
+    m_singleCreatureId.clear();
     m_currentId.clear();
     m_currentFavouriteId.clear();
     m_favouriteRequestFromSync = false;
@@ -430,6 +466,8 @@ void SyncService::fail(const QString& message)
         return;
     }
     m_phase = Idle;
+    m_singleDiscovery = false;
+    m_singleCreatureId.clear();
     m_currentId.clear();
     m_currentFavouriteId.clear();
     m_favouriteRequestFromSync = false;

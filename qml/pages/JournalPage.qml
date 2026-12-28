@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components" as Components
 import "../components/AlbumLogic.js" as AlbumLogic
+import "../components/CreatureLinks.js" as CreatureLinks
 
 Page {
     id: page
@@ -17,6 +18,8 @@ Page {
     property string albumTitle: ""
     property string albumEmptyText: ""
     property bool previewOpen: false
+    property bool openAfterSave: false
+    property bool scanDialogOpen: false
     property int pendingScanAction: 0
     property var pendingScanCreature: ({})
 
@@ -163,14 +166,59 @@ Page {
         return qsTr("No creatures yet. Scan an NFC tag to get started!")
     }
 
-    function existingCreature(id) {
+    function scanOutcome(creature) {
         var entries = journalBridge.list()
         for (var i = 0; i < entries.length; ++i) {
-            if (entries[i].creature_id_hex === id) {
-                return true
+            if (entries[i].creature_id_hex === creature.creature_id_hex) {
+                return entries[i].card === creature.card ? "foundAgain" : "changed"
             }
         }
-        return false
+        return "new"
+    }
+
+    function continueScan(creature) {
+        var outcome = scanOutcome(creature)
+        openAfterSave = false
+        if (outcome === "foundAgain") {
+            previewOpen = false
+            openAfterSave = true
+            status.text = qsTr("Already discovered")
+            nfcScanner.saveScannedCard()
+            return
+        }
+        if (outcome === "new" && settings.autosave === true) {
+            previewOpen = false
+            openAfterSave = true
+            nfcScanner.saveScannedCard()
+            return
+        }
+        previewOpen = true
+        pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), {
+            creature: creature,
+            preview: true,
+            replace: outcome === "changed"
+        })
+    }
+
+    function closeScanDialog() {
+        if (scanDialogOpen) {
+            scanDialogOpen = false
+            pageStack.pop()
+        }
+    }
+
+    function cancelScanDialog() {
+        if (scanDialogOpen) {
+            scanDialogOpen = false
+            nfcScanner.cancelScan()
+        }
+    }
+
+    function openSecretVideo(creature) {
+        var url = CreatureLinks.autoOpenUrl(creature.secret)
+        if (url.length > 0) {
+            Qt.openUrlExternally(url)
+        }
     }
 
     function confirmScan(action, creature) {
@@ -316,38 +364,44 @@ Page {
         target: nfcScanner
         onScanStarted: {
             previewOpen = false
+            openAfterSave = false
+            scanDialogOpen = true
             status.text = qsTr("Hold the card near the phone")
+            pageStack.push(scanWaitingDialog)
         }
         onScanFinished: function(creature) {
+            closeScanDialog()
             status.text = ""
             if (!creature.verified && settings.scan_unverified !== true) {
                 confirmScan(1, creature)
                 return
             }
-            if (existingCreature(creature.creature_id_hex) || settings.autosave === true) {
-                nfcScanner.saveScannedCard()
-                return
-            }
-            previewOpen = true
-            pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: creature, preview: true })
+            continueScan(creature)
         }
         onCardSaved: function(creature) {
             page.reload()
             status.text = qsTr("Card saved: %1").arg(creature.name || creature.creature_id_hex)
+            openSecretVideo(creature)
             if (settings.sync_with_creaturedex !== false) {
                 syncService.sync()
             }
             pendingScanAction = 0
+            var shouldOpen = openAfterSave && !previewOpen
+            openAfterSave = false
             if (previewOpen) {
                 previewOpen = false
-                pageStack.pop()
+            } else if (shouldOpen) {
+                pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: creature })
             }
         }
         onScanDiscarded: {
+            closeScanDialog()
             previewOpen = false
+            openAfterSave = false
             pendingScanAction = 0
         }
         onTeamCardScanned: function(creature) {
+            closeScanDialog()
             if (!creature.verified && settings.scan_unverified !== true) {
                 confirmScan(2, creature)
             } else {
@@ -355,6 +409,8 @@ Page {
             }
         }
         onScanFailed: function(message) {
+            closeScanDialog()
+            openAfterSave = false
             status.text = message
         }
     }
@@ -401,6 +457,41 @@ Page {
     }
 
     Component {
+        id: scanWaitingDialog
+        Dialog {
+            id: scanDialog
+            allowedOrientations: Orientation.All
+
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: scanColumn.height
+
+                Column {
+                    id: scanColumn
+                    width: parent.width
+                    spacing: Theme.paddingLarge
+
+                    DialogHeader {
+                        dialog: scanDialog
+                        title: qsTr("Scan card")
+                        cancelText: qsTr("Cancel")
+                        acceptText: qsTr("Stop scan")
+                    }
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * Theme.horizontalPageMargin
+                        text: qsTr("Hold your phone near the card")
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+            onAccepted: page.cancelScanDialog()
+            onRejected: page.cancelScanDialog()
+        }
+    }
+
+    Component {
         id: scanConfirmation
         Dialog {
             allowedOrientations: Orientation.All
@@ -428,7 +519,7 @@ Page {
                 if (page.pendingScanAction === 2) {
                     page.joinTeam(page.pendingScanCreature)
                 } else {
-                    nfcScanner.saveScannedCard()
+                    page.continueScan(page.pendingScanCreature)
                 }
                 page.pendingScanAction = 0
             }

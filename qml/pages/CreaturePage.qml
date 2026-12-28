@@ -1,14 +1,80 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Sailfish.Share 1.0
+import "../components" as Components
+import "../components/CreatureLinks.js" as CreatureLinks
 
 Page {
     id: page
     allowedOrientations: Orientation.All
     property var creature: ({})
     property bool preview: false
+    property bool replace: false
     property bool shareRequested: false
+    property bool reportRequested: false
+    property int cardPixelSize: 1
     property string statusText: ""
+
+    function updateCardSize() {
+        var available = Math.min(page.width - 2 * Theme.horizontalPageMargin, 350)
+        cardPixelSize = Math.max(1, Math.floor(available / 42))
+    }
+
+    function requestSave() {
+        if (preview && replace) {
+            pageStack.push(replaceConfirmationDialog, { creatureToReplace: creature })
+            return
+        }
+        statusText = qsTr("Saving ...")
+        nfcScanner.saveScannedCard()
+    }
+
+    function pendingDiscovery() {
+        var found = creature.found || []
+        for (var i = 0; i < found.length; ++i) {
+            if (found[i].sync === "pending") {
+                return found[i]
+            }
+        }
+        return null
+    }
+
+    function reportDiscovery() {
+        if (preview || reportRequested) {
+            return
+        }
+        if (!pendingDiscovery()) {
+            statusText = qsTr("No pending discovery")
+            return
+        }
+        reportRequested = true
+        statusText = qsTr("Reporting discovery ...")
+        syncService.reportDiscovery(creature.creature_id_hex)
+    }
+
+    function collectionProgress(collection) {
+        var cached = collectionCache.get(collection.slug)
+        var amount = collection.amount || cached.amount || 0
+        return qsTr("%1 of %2 cards").arg(journalBridge.inCollection(collection.slug).length).arg(amount)
+    }
+
+    function openSecretLink() {
+        var url = CreatureLinks.normalizedUrl(creature.secret)
+        if (url.length > 0) {
+            Qt.openUrlExternally(url)
+        } else {
+            statusText = qsTr("Could not open link")
+        }
+    }
+
+    function openCreatureLink() {
+        if (creature.verified) {
+            Qt.openUrlExternally(creatureUrl())
+        }
+    }
+
+    Component.onCompleted: updateCardSize()
+    onWidthChanged: updateCardSize()
 
     function creatureUrl() {
         return "https://creaturecards.de/creatures/" + creature.creature_id_hex
@@ -47,7 +113,7 @@ Page {
             return ""
         }
         var event = eventCache.get(eventId)
-        if (!event) {
+        if (!event || !event.event_id) {
             return eventId
         }
         if (event.is_fallback) {
@@ -72,6 +138,20 @@ Page {
 
             PageHeader {
                 title: creature.name || qsTr("Creature")
+            }
+            Components.CreatureCard {
+                anchors.horizontalCenter: parent.horizontalCenter
+                pixelSize: page.cardPixelSize
+                spriteData: creature.sprite_data || ""
+                typeName: creature.type || "Default"
+                creatureName: creature.name || creature.creature_id_hex
+                traits: [creature.trait1 || "", creature.trait2 || "", creature.trait3 || ""]
+                cardId: creature.verified
+                    ? (creature.event_id_hex || "") + "-" + creature.creature_id_hex
+                    : ""
+                typeColor: creature.type_color || "#d86830"
+                textColor: creature.text_color || "#ffffff"
+                palette: creature.palette || []
             }
             Label {
                 x: Theme.horizontalPageMargin
@@ -119,6 +199,42 @@ Page {
                         color: Theme.secondaryColor
                         font.pixelSize: Theme.fontSizeSmall
                     }
+                    Label {
+                        width: parent.width
+                        text: modelData.sync === "pending" ? qsTr("Pending") : (modelData.sync === "rejected" ? qsTr("Rejected") : "")
+                        visible: text.length > 0
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !page.preview && page.pendingDiscovery() !== null
+                text: page.reportRequested ? qsTr("Reporting ...") : qsTr("Report pending discovery")
+                enabled: !page.reportRequested
+                onClicked: page.reportDiscovery()
+            }
+            SectionHeader {
+                text: qsTr("Collections")
+                visible: !page.preview && (creature.collections || []).length > 0
+            }
+            Repeater {
+                model: page.preview ? [] : (creature.collections || [])
+                delegate: BackgroundItem {
+                    x: Theme.horizontalPageMargin
+                    width: page.width - 2 * Theme.horizontalPageMargin
+                    height: Theme.itemSizeSmall
+                    Label {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.paddingLarge
+                        anchors.rightMargin: Theme.paddingLarge
+                        text: (modelData.name || modelData.slug) + " · " + page.collectionProgress(modelData)
+                        color: Theme.primaryColor
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.WordWrap
+                    }
+                    onClicked: pageStack.push(Qt.resolvedUrl("CollectionDetailPage.qml"), { slug: modelData.slug })
                 }
             }
             Button {
@@ -130,11 +246,8 @@ Page {
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: page.preview
-                text: qsTr("Save to journal")
-                onClicked: {
-                    page.statusText = qsTr("Saving ...")
-                    nfcScanner.saveScannedCard()
-                }
+                text: page.replace ? qsTr("Replace creature") : qsTr("Save to journal")
+                onClicked: page.requestSave()
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -159,6 +272,18 @@ Page {
                 visible: !page.preview && creature.verified
                 text: qsTr("Share creature")
                 onClicked: page.requestShare()
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !page.preview && creature.verified
+                text: qsTr("View in Creaturedex")
+                onClicked: page.openCreatureLink()
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !page.preview && CreatureLinks.normalizedUrl(creature.secret).length > 0
+                text: CreatureLinks.isYouTube(creature.secret) ? qsTr("Open secret video") : qsTr("Open secret link")
+                onClicked: page.openSecretLink()
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -213,6 +338,25 @@ Page {
                 page.creature = changed
             }
         }
+        onSyncFinished: function(reported, failed) {
+            if (!page.reportRequested) {
+                return
+            }
+            page.reportRequested = false
+            if (reported === 0 && failed === 0) {
+                page.statusText = qsTr("No pending discovery")
+            } else {
+                page.statusText = failed > 0
+                    ? qsTr("Discovery rejected or failed")
+                    : qsTr("Discovery reported")
+            }
+        }
+        onSyncFailed: function(message) {
+            if (page.reportRequested) {
+                page.reportRequested = false
+                page.statusText = message
+            }
+        }
         onFavouriteSyncFailed: function(message) {
             page.statusText = message
         }
@@ -252,6 +396,7 @@ Page {
             if (saved.creature_id_hex === page.creature.creature_id_hex) {
                 page.creature = saved
                 page.preview = false
+                page.reportRequested = false
                 page.statusText = qsTr("Card saved")
             }
         }
@@ -308,6 +453,44 @@ Page {
                 } else {
                     page.statusText = response.error
                 }
+            }
+        }
+    }
+
+    Component {
+        id: replaceConfirmationDialog
+        Dialog {
+            id: replaceDialog
+            property var creatureToReplace: ({})
+            allowedOrientations: Orientation.All
+
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: replaceColumn.height
+
+                Column {
+                    id: replaceColumn
+                    width: parent.width
+                    spacing: Theme.paddingLarge
+
+                    DialogHeader {
+                        dialog: replaceDialog
+                        title: qsTr("Replace creature?")
+                        cancelText: qsTr("Cancel")
+                        acceptText: qsTr("Replace")
+                    }
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * Theme.horizontalPageMargin
+                        text: qsTr("%1 (%2) already exists. Replace it with the scanned card?").arg(creatureToReplace.name || creatureToReplace.creature_id_hex || "").arg(creatureToReplace.creature_id_hex || "")
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            onAccepted: {
+                page.statusText = qsTr("Replacing ...")
+                nfcScanner.saveScannedCard()
             }
         }
     }
