@@ -23,6 +23,11 @@ char* cj_journal_join_team(const char* path, const char* card);
 char* cj_journal_export(const char* path);
 char* cj_journal_import(const char* path, const char* backup);
 char* cj_journal_update_settings(const char* path, const char* update);
+char* cj_collection_cache_read(const char* path);
+char* cj_collection_cache_fetch(const char* path, const char* update);
+char* cj_journal_in_collection(const char* path, const char* slug);
+char* cj_journal_collection_cards(const char* path, const char* slug, const char* update);
+char* cj_journal_note_collection(const char* path, const char* update);
 void cj_free_string(char* pointer);
 }
 
@@ -49,7 +54,12 @@ public:
     Q_INVOKABLE QVariantMap importJournal(const QString& filePath);
     QVariantMap player() const;
     Q_INVOKABLE QVariantMap settings() const;
-    QVariantList collections() const;
+    Q_INVOKABLE QVariantList collections() const;
+    Q_INVOKABLE QVariantMap collectionCache() const;
+    Q_INVOKABLE QVariantMap storeCollection(const QVariantMap& apiResponse);
+    Q_INVOKABLE QVariantList inCollection(const QString& slug);
+    Q_INVOKABLE QVariantList collectionCards(const QString& slug, const QVariantList& downloaded);
+    Q_INVOKABLE QVariantMap noteCollection(const QVariantMap& collection);
 
 signals:
     void journalChanged();

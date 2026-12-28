@@ -1,9 +1,9 @@
-use crate::collection::CollectionRef;
+use crate::collection::{CollectionEntry, CollectionRef, CreatureCollection};
 use crate::creature::Creature;
 use crate::error::CoreError;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -192,6 +192,40 @@ impl CreatureStorage {
         creatures
     }
 
+    pub fn in_collection(&self, slug: &str) -> Vec<&Creature> {
+        let slug = slug.to_lowercase();
+        self.creatures
+            .values()
+            .filter(|creature| {
+                creature
+                    .collections
+                    .iter()
+                    .any(|reference| reference.slug == slug)
+            })
+            .collect()
+    }
+
+    pub fn collection_cards(
+        &self,
+        slug: &str,
+        downloaded: &[CollectionEntry],
+    ) -> Vec<CollectionEntry> {
+        let mut entries = downloaded.to_vec();
+        let mut known = entries
+            .iter()
+            .map(|entry| entry.creature_id_hex.clone())
+            .collect::<BTreeSet<_>>();
+        for creature in self.in_collection(slug) {
+            if known.insert(creature.creature_id_hex()) {
+                entries.push(CollectionEntry::from_creature(
+                    creature,
+                    entries.len() as i64,
+                ));
+            }
+        }
+        entries
+    }
+
     pub fn count(&self) -> usize {
         self.creatures.len()
     }
@@ -204,6 +238,30 @@ impl CreatureStorage {
     pub fn remove_creature(&mut self, id: &str) -> Result<(), CoreError> {
         self.creatures.remove(id);
         self.save_changes()
+    }
+
+    pub fn note_collection(&mut self, cards: &CreatureCollection) -> Result<usize, CoreError> {
+        let slug = cards.slug.to_lowercase();
+        let mut updated = 0;
+        for entry in &cards.entries {
+            let Some(creature) = self.creatures.get_mut(&entry.creature_id_hex) else {
+                continue;
+            };
+            if !creature.verified
+                || creature
+                    .collections
+                    .iter()
+                    .any(|reference| reference.slug == slug)
+            {
+                continue;
+            }
+            creature.collections.push(cards.reference());
+            updated += 1;
+        }
+        if updated > 0 {
+            self.save_changes()?;
+        }
+        Ok(updated)
     }
 
     pub fn join_team(&mut self, mut creature: Creature) -> Result<Creature, CoreError> {

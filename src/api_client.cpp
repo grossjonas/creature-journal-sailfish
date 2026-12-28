@@ -99,7 +99,7 @@ void ApiClient::failMessage(const QString& operation, const QString& message, in
 void ApiClient::getCollection(const QString& slug)
 {
     send(QNetworkAccessManager::GetOperation, apiUrl(QStringLiteral("/collection/") + encoded(slug)),
-        QByteArray(), QString(), [this](QNetworkReply* reply) {
+        QByteArray(), QString(), [this, slug](QNetworkReply* reply) {
             if (reply->error() != QNetworkReply::NoError) {
                 fail(reply, QStringLiteral("getCollection"));
                 return;
@@ -110,7 +110,9 @@ void ApiClient::getCollection(const QString& slug)
                     statusOf(reply));
                 return;
             }
-            emit collectionLoaded(document.object().toVariantMap());
+            const QVariantMap collection = document.object().toVariantMap();
+            emit collectionLoaded(collection);
+            emit collectionLoadedFor(slug, collection);
         });
 }
 

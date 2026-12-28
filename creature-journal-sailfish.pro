@@ -14,6 +14,7 @@ SOURCES += \
     src/creature-journal-sailfish.cpp \
     src/journal_bridge.cpp \
     src/api_client.cpp \
+    src/collection_cache.cpp \
     src/nfc_scanner.cpp \
     src/player_service.cpp \
     src/sync_service.cpp
@@ -24,6 +25,7 @@ OTHER_FILES += qml/creature-journal-sailfish.qml \
     qml/pages/JournalPage.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \
+    qml/pages/CollectionDetailPage.qml \
     qml/pages/MorePage.qml \
     qml/pages/PlayerPage.qml \
     qml/pages/SettingsPage.qml \

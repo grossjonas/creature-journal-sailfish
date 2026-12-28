@@ -80,6 +80,7 @@ PlayerService::PlayerService(JournalBridge* journal, ApiClient* api, QObject* pa
     connect(m_api, &ApiClient::requestFailedFor, this, &PlayerService::apiRequestFailed);
     connect(m_journal, &JournalBridge::journalChanged, this, [this]() {
         emit playerChanged(player());
+        emit collectionsChanged(m_journal->collections());
     });
 }
 

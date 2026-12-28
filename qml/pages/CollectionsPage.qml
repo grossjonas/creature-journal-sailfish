@@ -4,33 +4,56 @@ import Sailfish.Silica 1.0
 Page {
     id: page
     allowedOrientations: Orientation.All
-    property var entries: []
+    property var collections: []
     property string statusText: ""
+
+    function reload() {
+        var refs = journalBridge.collections()
+        var result = []
+        for (var i = 0; i < refs.length; ++i) {
+            if (journalBridge.inCollection(refs[i].slug).length > 0) {
+                result.push(refs[i])
+            }
+        }
+        collections = result
+    }
+
+    function info(reference) {
+        var cached = collectionCache.get(reference.slug)
+        var downloaded = cached.entries || []
+        var entries = journalBridge.collectionCards(reference.slug, downloaded)
+        var ownList = journalBridge.inCollection(reference.slug)
+        var own = {}
+        for (var i = 0; i < ownList.length; ++i) {
+            own[ownList[i].creature_id_hex] = true
+        }
+        var found = 0
+        for (var j = 0; j < entries.length; ++j) {
+            if (own[entries[j].creature_id]) {
+                found += 1
+            }
+        }
+        var total = cached.entries !== undefined
+            ? entries.length
+            : Math.max(reference.amount || 0, ownList.length)
+        return {
+            found: found,
+            total: total,
+            complete: total > 0 && found === total
+                && (cached.entries !== undefined || (reference.amount || 0) > 0)
+        }
+    }
+
+    Component.onCompleted: reload()
 
     SilicaListView {
         id: list
         anchors.fill: parent
-        model: page.entries
+        model: page.collections
         header: Column {
             width: list.width
-            spacing: Theme.paddingLarge
-
             PageHeader {
                 title: qsTr("Collections")
-            }
-            TextField {
-                id: slug
-                width: parent.width
-                label: qsTr("Collection slug")
-                placeholderText: qsTr("e.g. bill8")
-            }
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Load")
-                onClicked: {
-                    page.statusText = ""
-                    apiClient.getCollection(slug.text)
-                }
             }
             Label {
                 x: Theme.horizontalPageMargin
@@ -38,44 +61,83 @@ Page {
                 text: page.statusText
                 visible: text.length > 0
                 color: Theme.secondaryHighlightColor
+                wrapMode: Text.WordWrap
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                text: qsTr("No collections yet")
+                visible: page.collections.length === 0
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
             }
         }
         delegate: BackgroundItem {
+            id: delegate
             width: list.width
-            height: nameLabel.height + typeLabel.height + Theme.paddingLarge * 2
+            height: column.height + Theme.paddingLarge * 2
+            property var collectionInfo: page.info(modelData)
 
             Column {
+                id: column
                 x: Theme.horizontalPageMargin
                 y: Theme.paddingLarge
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 spacing: Theme.paddingSmall
 
                 Label {
-                    id: nameLabel
-                    text: modelData.name + " (" + modelData.creature_id + ")"
-                    color: Theme.primaryColor
+                    text: modelData.name
+                    color: delegate.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    font.pixelSize: Theme.fontSizeLarge
+                    wrapMode: Text.WordWrap
                 }
                 Label {
-                    id: typeLabel
-                    text: modelData.creature_type
-                    color: Theme.secondaryColor
+                    text: collectionInfo.complete
+                        ? qsTr("Complete: %1 cards").arg(collectionInfo.total)
+                        : qsTr("%1 of %2 cards").arg(collectionInfo.found).arg(collectionInfo.total)
+                    color: collectionInfo.complete ? Theme.primaryColor : Theme.secondaryColor
                     font.pixelSize: Theme.fontSizeSmall
                 }
             }
+            onClicked: pageStack.push(Qt.resolvedUrl("CollectionDetailPage.qml"), { slug: modelData.slug })
         }
         VerticalScrollDecorator { }
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Refresh collections")
+                onClicked: {
+                    for (var i = 0; i < page.collections.length; ++i) {
+                        collectionCache.fetch(page.collections[i].slug)
+                    }
+                }
+            }
+            MenuItem {
+                text: qsTr("Sync discoveries")
+                onClicked: syncService.sync()
+            }
+        }
     }
 
     Connections {
-        target: apiClient
-        onCollectionLoaded: function(collection) {
-            page.entries = collection.creatures || []
-            page.statusText = qsTr("%1 cards loaded").arg(page.entries.length)
+        target: journalBridge
+        onJournalChanged: page.reload()
+    }
+    Connections {
+        target: playerService
+        onCollectionsChanged: page.reload()
+    }
+    Connections {
+        target: collectionCache
+        onCollectionChanged: page.reload()
+        onFetchFailed: function(slug, message) {
+            page.statusText = message
         }
-        onRequestFailedFor: function(operation, message, status, playerId, creatureId) {
-            if (operation === "getCollection") {
-                page.statusText = message
-            }
+    }
+    Connections {
+        target: syncService
+        onSyncFinished: page.reload()
+        onSyncFailed: function(message) {
+            page.statusText = message
         }
     }
 }
