@@ -236,7 +236,12 @@ Page {
         playerService.joinTeam(creature)
     }
 
-    Component.onCompleted: reload()
+    Component.onCompleted: {
+        reload()
+        if (settings.onboarding_seen !== true) {
+            pageStack.push(Qt.resolvedUrl("OnboardingPage.qml"))
+        }
+    }
 
     SilicaFlickable {
         id: list

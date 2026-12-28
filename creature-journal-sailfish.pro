@@ -22,6 +22,12 @@ SOURCES += \
 
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
 
+TRANSLATIONS += \
+    translations/creature-journal-sailfish_de.ts \
+    translations/creature-journal-sailfish_en.ts
+system(lrelease $$PWD/translations/creature-journal-sailfish_de.ts)
+system(lrelease $$PWD/translations/creature-journal-sailfish_en.ts)
+
 OTHER_FILES += assets/events.json \
     qml/creature-journal-sailfish.qml \
     qml/components/CreatureCard.qml \
@@ -34,6 +40,7 @@ OTHER_FILES += assets/events.json \
     qml/components/SpritePreview.qml \
     qml/components/CardSizeButton.qml \
     qml/pages/JournalPage.qml \
+    qml/pages/OnboardingPage.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \
     qml/pages/CollectionDetailPage.qml \
@@ -41,6 +48,8 @@ OTHER_FILES += assets/events.json \
     qml/pages/PlayerPage.qml \
     qml/pages/SettingsPage.qml \
     qml/cover/CoverPage.qml \
+    translations/creature-journal-sailfish_de.ts \
+    translations/creature-journal-sailfish_en.ts \
     rpm/creature-journal-sailfish.yaml \
     rpm/creature-journal-sailfish.spec \
     creature-journal-sailfish.desktop \
