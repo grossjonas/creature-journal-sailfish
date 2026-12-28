@@ -1,7 +1,7 @@
 TARGET = creature-journal-sailfish
 
 CONFIG += sailfishapp c++11
-QT += network
+QT += network dbus
 
 RUST_TARGET = aarch64-unknown-linux-gnu
 RUST_MANIFEST = $$PWD/backend/Cargo.toml
