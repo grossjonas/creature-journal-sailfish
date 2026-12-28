@@ -28,6 +28,10 @@ OTHER_FILES += assets/events.json \
     qml/components/CreatureCard.js \
     qml/components/AlbumLogic.js \
     qml/components/AlbumRow.qml \
+    qml/components/CardGridLayout.js \
+    qml/components/CardFlow.qml \
+    qml/components/SpritePreview.qml \
+    qml/components/CardSizeButton.qml \
     qml/pages/JournalPage.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \

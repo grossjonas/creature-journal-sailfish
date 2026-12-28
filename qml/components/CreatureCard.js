@@ -27,13 +27,10 @@ function decodeBase64(text) {
     return bytes;
 }
 
-function paintCard(context, options) {
+function paintSprite(context, options) {
     var pixelSize = options.pixelSize || 1;
     var palette = options.palette || [];
-    var traits = options.traits || [];
-    var textColor = options.textColor || "#ffffff";
-    context.clearRect(0, 0, 42 * pixelSize, 65 * pixelSize);
-
+    var frame = options.frame || 0;
     var bytes = decodeBase64(options.spriteData);
     if (bytes.length >= 722) {
         for (var pixel = 0; pixel < 38 * 38; ++pixel) {
@@ -41,12 +38,26 @@ function paintCard(context, options) {
             var colorIndex = pixel % 2 === 0 ? value >> 4 : value & 15;
             context.fillStyle = palette[colorIndex] || "#000000";
             context.fillRect(
-                (2 + Math.floor(pixel / 38)) * pixelSize,
-                (2 + (pixel % 38)) * pixelSize,
+                (frame + Math.floor(pixel / 38)) * pixelSize,
+                (frame + (pixel % 38)) * pixelSize,
                 pixelSize,
                 pixelSize)
         }
     }
+}
+
+function paintCard(context, options) {
+    var pixelSize = options.pixelSize || 1;
+    var palette = options.palette || [];
+    var traits = options.traits || [];
+    var textColor = options.textColor || "#ffffff";
+    context.clearRect(0, 0, 42 * pixelSize, 65 * pixelSize);
+    paintSprite(context, {
+        pixelSize: pixelSize,
+        spriteData: options.spriteData,
+        palette: palette,
+        frame: 2
+    });
 
     context.fillStyle = textColor;
     context.textBaseline = "middle";
