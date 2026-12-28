@@ -15,13 +15,15 @@ SOURCES += \
     src/journal_bridge.cpp \
     src/api_client.cpp \
     src/collection_cache.cpp \
+    src/event_cache.cpp \
     src/nfc_scanner.cpp \
     src/player_service.cpp \
     src/sync_service.cpp
 
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
 
-OTHER_FILES += qml/creature-journal-sailfish.qml \
+OTHER_FILES += assets/events.json \
+    qml/creature-journal-sailfish.qml \
     qml/pages/JournalPage.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \

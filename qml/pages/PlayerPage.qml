@@ -7,6 +7,20 @@ Page {
     property var player: playerService.player()
     property string statusText: ""
 
+    function eventLabel(eventId) {
+        if (!eventId) {
+            return ""
+        }
+        var event = eventCache.get(eventId)
+        if (!event) {
+            return eventId
+        }
+        if (event.is_fallback) {
+            return ""
+        }
+        return event.label || event.name || event.event_id
+    }
+
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height
@@ -37,7 +51,7 @@ Page {
             Label {
                 x: Theme.horizontalPageMargin
                 width: page.width - 2 * Theme.horizontalPageMargin
-                text: player.event_id ? qsTr("Event: %1").arg(player.event_id) : ""
+                text: player.event_id && eventLabel(player.event_id).length > 0 ? qsTr("Event: %1").arg(eventLabel(player.event_id)) : ""
                 visible: text.length > 0
                 color: Theme.secondaryColor
             }

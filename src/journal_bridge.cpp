@@ -306,6 +306,63 @@ QVariantList JournalBridge::collectionCards(const QString& slug, const QVariantL
     return response.value(QStringLiteral("result")).toList();
 }
 
+QString JournalBridge::eventCachePath() const
+{
+    return QFileInfo(m_journalPath).dir().filePath(QStringLiteral("events.json"));
+}
+
+QVariantList JournalBridge::eventCacheEvents() const
+{
+    const QByteArray path = QFile::encodeName(eventCachePath());
+    const QVariantMap response = parseResponse(cj_event_cache_list(path.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return {};
+    }
+    return response.value(QStringLiteral("result")).toList();
+}
+
+QVariantMap JournalBridge::eventCacheGet(const QString& eventId) const
+{
+    const QByteArray path = QFile::encodeName(eventCachePath());
+    const QByteArray id = eventId.toUtf8();
+    const QVariantMap response = parseResponse(cj_event_cache_get(path.constData(), id.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return {};
+    }
+    return response.value(QStringLiteral("result")).toMap();
+}
+
+QString JournalBridge::eventIdForFind(qint64 timestamp, const QString& eventId) const
+{
+    const QByteArray path = QFile::encodeName(eventCachePath());
+    const QByteArray id = eventId.toUtf8();
+    const QVariantMap response = parseResponse(cj_event_cache_event_id_for_find(
+        path.constData(), static_cast<long long>(timestamp), id.isEmpty() ? nullptr : id.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return {};
+    }
+    return response.value(QStringLiteral("result")).toString();
+}
+
+QVariantMap JournalBridge::storeEvents(const QVariantMap& apiResponse)
+{
+    const QByteArray path = QFile::encodeName(eventCachePath());
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(apiResponse)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_event_cache_fetch(path.constData(), json.constData()));
+}
+
+QVariantMap JournalBridge::fillEvents()
+{
+    const QByteArray journalPath = QFile::encodeName(m_journalPath);
+    const QByteArray eventsPath = QFile::encodeName(eventCachePath());
+    const QVariantMap response = parseResponse(cj_event_cache_fill_journal(journalPath.constData(), eventsPath.constData()));
+    if (response.value(QStringLiteral("ok")).toBool()
+        && response.value(QStringLiteral("result")).toMap().value(QStringLiteral("named")).toInt() > 0) {
+        emit journalChanged();
+    }
+    return response;
+}
+
 QVariantMap JournalBridge::noteCollection(const QVariantMap& collection)
 {
     const QByteArray path = QFile::encodeName(m_journalPath);
