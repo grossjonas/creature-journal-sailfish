@@ -135,6 +135,23 @@ pub unsafe extern "C" fn cj_journal_remove(path: *const c_char, id: *const c_cha
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn cj_journal_set_note(
+    path: *const c_char,
+    id: *const c_char,
+    note: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let id = unsafe { text(id) }?;
+        let note = unsafe { text(note) }?;
+        let mut storage = CreatureStorage::open(path);
+        let creature = storage.set_note(&id, &note)?;
+        Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn cj_journal_mark_discovery(
     path: *const c_char,
     id: *const c_char,

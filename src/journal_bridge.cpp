@@ -7,6 +7,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace {
@@ -78,7 +80,53 @@ bool JournalBridge::remove(const QString& id)
     const QByteArray path = QFile::encodeName(m_journalPath);
     const QByteArray idBytes = id.toUtf8();
     const QVariantMap response = parseResponse(cj_journal_remove(path.constData(), idBytes.constData()));
-    return response.value(QStringLiteral("ok")).toBool();
+    const bool removed = response.value(QStringLiteral("ok")).toBool();
+    if (removed) {
+        emit journalChanged();
+    }
+    return removed;
+}
+
+QVariantMap JournalBridge::setNote(const QString& id, const QString& note)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray idBytes = id.toUtf8();
+    const QByteArray noteBytes = note.toUtf8();
+    QVariantMap response = parseResponse(cj_journal_set_note(
+        path.constData(), idBytes.constData(), noteBytes.constData()));
+    if (response.value(QStringLiteral("ok")).toBool()) {
+        emit journalChanged();
+    }
+    return response;
+}
+
+QVariantMap JournalBridge::saveCardPng(const QString& id, const QByteArray& data)
+{
+    if (data.isEmpty()) {
+        return failure(QStringLiteral("Card image is empty"));
+    }
+    QString directoryPath = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+    if (directoryPath.isEmpty()) {
+        directoryPath = QDir::homePath() + QStringLiteral("/Pictures");
+    }
+    if (!QDir().mkpath(directoryPath)) {
+        return failure(QStringLiteral("Could not create picture directory"));
+    }
+    QString safeId = id;
+    safeId.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")), QStringLiteral("_"));
+    const QString fileName = QStringLiteral("creature-%1-card.png").arg(safeId);
+    const QString filePath = QDir(directoryPath).filePath(fileName);
+    QSaveFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return failure(file.errorString());
+    }
+    if (file.write(data) != data.size() || !file.commit()) {
+        return failure(file.errorString());
+    }
+    QVariantMap result;
+    result.insert(QStringLiteral("ok"), true);
+    result.insert(QStringLiteral("path"), filePath);
+    return result;
 }
 
 QVariantMap JournalBridge::cardFromNdef(const QByteArray& data)

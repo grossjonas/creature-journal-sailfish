@@ -18,6 +18,7 @@ PkgConfigBR:
 - sailfishapp
 Requires:
 - sailfishsilica-qt5
+- declarative-transferengine-qt5
 Files:
 - '%{_datadir}/icons/hicolor/86x86/apps/%{name}.png'
 - '%{_datadir}/applications/%{name}.desktop'

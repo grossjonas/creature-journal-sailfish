@@ -12,6 +12,7 @@ extern "C" {
 char* cj_journal_list(const char* path);
 char* cj_journal_add_card(const char* path, const unsigned char* data, size_t length, const char* uid, int reads);
 char* cj_journal_remove(const char* path, const char* id);
+char* cj_journal_set_note(const char* path, const char* id, const char* note);
 char* cj_journal_mark_discovery(const char* path, const char* id, const char* event_id, const char* status);
 char* cj_card_from_ndef(const unsigned char* data, size_t length);
 char* cj_solve_altcha(const char* challenge);
@@ -39,6 +40,8 @@ public:
 
     Q_INVOKABLE QVariantList list() const;
     Q_INVOKABLE bool remove(const QString& id);
+    Q_INVOKABLE QVariantMap setNote(const QString& id, const QString& note);
+    Q_INVOKABLE QVariantMap saveCardPng(const QString& id, const QByteArray& data);
 
     QVariantMap addCard(const QByteArray& data, const QString& uid = QString(), int reads = -1);
     QVariantMap cardFromNdef(const QByteArray& data);
