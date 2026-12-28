@@ -4,6 +4,7 @@ use crate::altcha::solve_altcha;
 use crate::backup::{export_backup, import_backup};
 use crate::collection::{CollectionEntry, CollectionRef, CreatureCollection};
 use crate::collection_cache::CollectionCache;
+use crate::event_cache::EventCache;
 use crate::journal::{CreatureStorage, JournalStore};
 use crate::ndef::creature_from_ndef;
 use crate::{CoreError, Creature};
@@ -36,6 +37,10 @@ fn collection_cache_json(cache: &CollectionCache) -> Value {
             .map(|(slug, collection)| (slug.clone(), collection.to_json()))
             .collect(),
     )
+}
+
+fn event_cache_json(cache: &EventCache) -> Value {
+    Value::Array(cache.events().iter().map(|event| event.to_json()).collect())
 }
 
 fn respond(result: Result<Value, CoreError>) -> *mut c_char {
@@ -362,6 +367,86 @@ pub unsafe extern "C" fn cj_journal_note_collection(
         let mut storage = CreatureStorage::open(path);
         let updated = storage.note_collection(&collection)?;
         Ok(json!({"updated": updated}))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_event_cache_list(path: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        Ok(event_cache_json(&EventCache::open(path)))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_event_cache_get(
+    path: *const c_char,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let event_id = unsafe { text(event_id) }?;
+        let cache = EventCache::open(path);
+        Ok(cache
+            .get(&event_id)
+            .map(|event| event.to_json())
+            .unwrap_or(Value::Null))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_event_cache_event_id_for_find(
+    path: *const c_char,
+    timestamp: i64,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let event_id = if event_id.is_null() {
+            None
+        } else {
+            Some(unsafe { text(event_id) }?)
+        };
+        let cache = EventCache::open(path);
+        Ok(cache
+            .event_id_for_find(timestamp, event_id.as_deref())
+            .map(Value::String)
+            .unwrap_or(Value::Null))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_event_cache_fetch(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let reply: Value = serde_json::from_str(&update)?;
+        let mut cache = EventCache::open(path);
+        cache.put(reply)?;
+        Ok(cache.raw().clone())
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_event_cache_fill_journal(
+    journal_path: *const c_char,
+    events_path: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let journal_path = unsafe { text(journal_path) }?;
+        let events_path = unsafe { text(events_path) }?;
+        let cache = EventCache::open(events_path);
+        let mut storage = CreatureStorage::open(journal_path);
+        let named = storage.fill_in_events(cache.events())?;
+        Ok(json!({"named": named}))
     })();
     respond(result)
 }

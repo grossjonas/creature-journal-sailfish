@@ -5,7 +5,11 @@ Page {
     id: page
     allowedOrientations: Orientation.All
     property string statusText: ""
-    property var events: ({})
+    property var events: []
+
+    function updateEvents(entries) {
+        events = entries || []
+    }
 
     SilicaFlickable {
         anchors.fill: parent
@@ -34,19 +38,23 @@ Page {
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Load events")
+                text: eventCache.fetching ? qsTr("Loading events ...") : qsTr("Load events")
+                enabled: !eventCache.fetching
                 onClicked: {
                     page.statusText = ""
-                    apiClient.getEvents()
+                    eventCache.fetch()
                 }
             }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: page.width - 2 * Theme.horizontalPageMargin
-                text: page.events.fallback_event ? qsTr("Fallback event: %1").arg(page.events.fallback_event.event_id || page.events.fallback_event.name || "") : ""
-                visible: text.length > 0
-                color: Theme.secondaryColor
-                wrapMode: Text.WordWrap
+            Repeater {
+                model: page.events
+                delegate: Label {
+                    x: Theme.horizontalPageMargin
+                    width: page.width - 2 * Theme.horizontalPageMargin
+                    text: modelData.label || modelData.name || modelData.event_id || ""
+                    visible: text.length > 0
+                    color: modelData.is_fallback ? Theme.secondaryColor : Theme.primaryColor
+                    wrapMode: Text.WordWrap
+                }
             }
             Label {
                 id: status
@@ -68,6 +76,8 @@ Page {
         }
     }
 
+    Component.onCompleted: page.updateEvents(eventCache.events())
+
     Connections {
         target: syncService
         onSyncFinished: function(reported, failed) {
@@ -79,15 +89,16 @@ Page {
     }
 
     Connections {
-        target: apiClient
-        onEventsLoaded: function(events) {
-            page.events = events
-            page.statusText = qsTr("%1 events loaded").arg((events.events || []).length)
+        target: eventCache
+        onEventsChanged: function(entries) {
+            page.updateEvents(entries)
+            page.statusText = qsTr("%1 events loaded").arg(entries.length)
         }
-        onRequestFailedFor: function(operation, message, status, playerId, creatureId) {
-            if (operation === "getEvents") {
-                page.statusText = message
-            }
+        onFetchStarted: {
+            page.statusText = qsTr("Loading events ...")
+        }
+        onFetchFailed: function(message) {
+            page.statusText = message
         }
     }
 }
