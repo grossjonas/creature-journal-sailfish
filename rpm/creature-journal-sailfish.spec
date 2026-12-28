@@ -15,6 +15,7 @@ BuildRequires:  pkgconfig(sailfishapp)
 BuildRequires:  desktop-file-utils
 Requires:       sailfishsilica-qt5
 Requires:       sailfish-components-pickers-qt5
+Requires:       declarative-transferengine-qt5
 Requires:       nfcd
 
 %description

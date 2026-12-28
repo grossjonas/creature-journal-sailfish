@@ -241,6 +241,16 @@ impl CreatureStorage {
         self.save_changes()
     }
 
+    pub fn set_note(&mut self, id: &str, note: &str) -> Result<Creature, CoreError> {
+        let creature = self
+            .get_creature_mut(id)
+            .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
+        creature.note = note.trim().to_owned();
+        let creature = creature.clone();
+        self.add_creature(creature.clone())?;
+        Ok(creature)
+    }
+
     pub fn note_collection(&mut self, cards: &CreatureCollection) -> Result<usize, CoreError> {
         let slug = cards.slug.to_lowercase();
         let mut updated = 0;

@@ -5,7 +5,8 @@ use creature_journal_core::ffi::{
     cj_card_from_ndef, cj_event_cache_event_id_for_find, cj_event_cache_fetch,
     cj_event_cache_fill_journal, cj_event_cache_get, cj_event_cache_list, cj_free_string,
     cj_journal_add_card, cj_journal_join_team, cj_journal_mark_discovery,
-    cj_journal_set_collections, cj_journal_set_favourite, cj_journal_update_collections,
+    cj_journal_set_collections, cj_journal_set_favourite, cj_journal_set_note,
+    cj_journal_update_collections,
 };
 use serde_json::{json, Value};
 use std::ffi::{CStr, CString};
@@ -195,6 +196,60 @@ fn ffi_favourite_updates_are_persisted() {
     assert!(saved["creatures"]["D08C"]
         .get("favourite_pending")
         .is_none());
+}
+
+#[test]
+fn ffi_note_updates_are_trimmed_and_persisted() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let note = CString::new("  First line\nSecond line  ").unwrap();
+    let cleared = CString::new("   ").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let updated = response(cj_journal_set_note(
+            path.as_ptr(),
+            id.as_ptr(),
+            note.as_ptr(),
+        ));
+        assert_eq!(updated["ok"], true);
+        assert_eq!(updated["result"]["note"], "First line\nSecond line");
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            saved["creatures"]["D08C"]["note"],
+            "First line\nSecond line"
+        );
+        let cleared_response = response(cj_journal_set_note(
+            path.as_ptr(),
+            id.as_ptr(),
+            cleared.as_ptr(),
+        ));
+        assert_eq!(cleared_response["ok"], true);
+        assert!(cleared_response["result"].get("note").is_none());
+        let saved_after_clear: Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(saved_after_clear["creatures"]["D08C"].get("note").is_none());
+    }
 }
 
 #[test]
