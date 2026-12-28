@@ -22,6 +22,7 @@ public:
     explicit NfcScanner(JournalBridge* journal, QObject* parent = nullptr);
 
     Q_INVOKABLE void scan();
+    Q_INVOKABLE void cancelScan();
     Q_INVOKABLE void saveScannedCard();
     Q_INVOKABLE void discardScannedCard();
 

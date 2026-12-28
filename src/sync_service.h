@@ -16,6 +16,7 @@ public:
     SyncService(JournalBridge* journal, ApiClient* api, PlayerService* player, QObject* parent = nullptr);
 
     Q_INVOKABLE void sync();
+    Q_INVOKABLE void reportDiscovery(const QString& creatureId);
     Q_INVOKABLE void setFavourite(const QString& creatureId, bool favourite);
 
 signals:
@@ -71,6 +72,8 @@ private:
     QString m_playerId;
     QString m_key;
     Phase m_phase;
+    bool m_singleDiscovery;
+    QString m_singleCreatureId;
 };
 
 #endif

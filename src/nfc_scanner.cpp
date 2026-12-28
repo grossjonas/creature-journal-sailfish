@@ -109,6 +109,18 @@ void NfcScanner::scan()
     requestAdapters(generation);
 }
 
+void NfcScanner::cancelScan()
+{
+    if (!m_scanning) {
+        return;
+    }
+    stop();
+    m_pendingCard.clear();
+    m_pendingUid.clear();
+    m_pendingReads = -1;
+    emit scanDiscarded();
+}
+
 void NfcScanner::saveScannedCard()
 {
     if (m_pendingCard.isEmpty()) {

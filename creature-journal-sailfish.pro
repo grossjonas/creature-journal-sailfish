@@ -26,6 +26,7 @@ OTHER_FILES += assets/events.json \
     qml/creature-journal-sailfish.qml \
     qml/components/CreatureCard.qml \
     qml/components/CreatureCard.js \
+    qml/components/CreatureLinks.js \
     qml/components/AlbumLogic.js \
     qml/components/AlbumRow.qml \
     qml/pages/JournalPage.qml \
