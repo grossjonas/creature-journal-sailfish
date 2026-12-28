@@ -1,3 +1,4 @@
+use crate::collection::CollectionRef;
 use crate::creature::Creature;
 use crate::error::CoreError;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -68,6 +69,25 @@ impl JournalStore {
             *value = Value::Array(Vec::new());
         }
         value.as_array_mut().expect("collections is an array")
+    }
+
+    pub fn merge_collections(&mut self, refs: &[Value]) {
+        let incoming = CollectionRef::list_from(refs);
+        if incoming.is_empty() {
+            return;
+        }
+        let mut known = BTreeMap::new();
+        for value in self.collections_mut().iter() {
+            if let Some(reference) = CollectionRef::from_json(value) {
+                known.insert(reference.slug.clone(), reference);
+            }
+        }
+        for reference in incoming {
+            known.insert(reference.slug.clone(), reference);
+        }
+        let mut merged = known.into_values().collect::<Vec<_>>();
+        merged.sort_by_key(|reference| reference.name.to_lowercase());
+        *self.collections_mut() = merged.iter().map(CollectionRef::to_json).collect();
     }
 
     pub fn save(&mut self) -> Result<(), CoreError> {
@@ -154,6 +174,26 @@ impl CreatureStorage {
     pub fn remove_creature(&mut self, id: &str) -> Result<(), CoreError> {
         self.creatures.remove(id);
         self.save_changes()
+    }
+
+    pub fn join_team(&mut self, mut creature: Creature) -> Result<Creature, CoreError> {
+        if let Some(index) = creature
+            .found
+            .iter()
+            .position(|discovery| discovery.is_pending())
+        {
+            creature.found.remove(index);
+        }
+        let id = creature.creature_id_hex();
+        self.creatures.remove(&id);
+        {
+            let player = self.store.player_mut();
+            player.insert("team_name".into(), json!(creature.name()));
+            player.insert("team_id".into(), json!(id));
+            player.insert("team_card".into(), creature.to_json());
+        }
+        self.save_changes()?;
+        Ok(creature)
     }
 
     pub fn save_changes(&mut self) -> Result<(), CoreError> {

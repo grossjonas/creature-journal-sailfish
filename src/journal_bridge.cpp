@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -95,8 +96,46 @@ QVariantMap JournalBridge::solveAltcha(const QVariantMap& challenge)
 QVariantMap JournalBridge::updatePlayer(const QVariantMap& fields)
 {
     const QByteArray path = QFile::encodeName(m_journalPath);
-    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(fields)).toJson(QJsonDocument::Compact);
+    QJsonObject object;
+    for (auto it = fields.constBegin(); it != fields.constEnd(); ++it) {
+        if (!it.value().isValid() || it.value().isNull()) {
+            object.insert(it.key(), QJsonValue(QJsonValue::Null));
+        } else {
+            object.insert(it.key(), QJsonValue::fromVariant(it.value()));
+        }
+    }
+    const QByteArray json = QJsonDocument(object).toJson(QJsonDocument::Compact);
     return parseResponse(cj_journal_update_player(path.constData(), json.constData()));
+}
+
+QVariantMap JournalBridge::updateCollections(const QVariantList& refs)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray json = QJsonDocument(QJsonArray::fromVariantList(refs)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_journal_update_collections(path.constData(), json.constData()));
+}
+
+QVariantMap JournalBridge::setFavourite(const QString& id, bool favourite, bool pending)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray idBytes = id.toUtf8();
+    return parseResponse(cj_journal_set_favourite(
+        path.constData(), idBytes.constData(), favourite ? 1 : 0, pending ? 1 : 0));
+}
+
+QVariantMap JournalBridge::setCollections(const QString& id, const QVariantList& refs)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray idBytes = id.toUtf8();
+    const QByteArray json = QJsonDocument(QJsonArray::fromVariantList(refs)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_journal_set_collections(path.constData(), idBytes.constData(), json.constData()));
+}
+
+QVariantMap JournalBridge::joinTeam(const QVariantMap& card)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(card)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_journal_join_team(path.constData(), json.constData()));
 }
 
 QVariantMap JournalBridge::readSection(const QString& section) const
@@ -120,4 +159,17 @@ QVariantMap JournalBridge::player() const
 QVariantMap JournalBridge::settings() const
 {
     return readSection(QStringLiteral("settings"));
+}
+
+QVariantList JournalBridge::collections() const
+{
+    QFile file(m_journalPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+    if (!document.isObject()) {
+        return {};
+    }
+    return document.object().value(QStringLiteral("collections")).toArray().toVariantList();
 }

@@ -72,8 +72,10 @@ Page {
             page.entries = collection.creatures || []
             page.statusText = qsTr("%1 cards loaded").arg(page.entries.length)
         }
-        onRequestFailed: function(message) {
-            page.statusText = message
+        onRequestFailedFor: function(operation, message, status, playerId, creatureId) {
+            if (operation === "getCollection") {
+                page.statusText = message
+            }
         }
     }
 }

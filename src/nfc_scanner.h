@@ -19,6 +19,7 @@ public:
 signals:
     void scanStarted();
     void scanFinished(const QVariantMap& creature);
+    void teamCardScanned(const QVariantMap& creature);
     void scanFailed(const QString& message);
 
 private slots:

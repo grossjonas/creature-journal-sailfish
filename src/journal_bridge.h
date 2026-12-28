@@ -16,6 +16,10 @@ char* cj_journal_mark_discovery(const char* path, const char* id, const char* ev
 char* cj_card_from_ndef(const unsigned char* data, size_t length);
 char* cj_solve_altcha(const char* challenge);
 char* cj_journal_update_player(const char* path, const char* update);
+char* cj_journal_update_collections(const char* path, const char* update);
+char* cj_journal_set_favourite(const char* path, const char* id, int favourite, int pending);
+char* cj_journal_set_collections(const char* path, const char* id, const char* update);
+char* cj_journal_join_team(const char* path, const char* card);
 void cj_free_string(char* pointer);
 }
 
@@ -33,8 +37,13 @@ public:
     QVariantMap markDiscovery(const QString& id, const QString& eventId, const QString& status);
     QVariantMap solveAltcha(const QVariantMap& challenge);
     QVariantMap updatePlayer(const QVariantMap& fields);
+    QVariantMap updateCollections(const QVariantList& refs);
+    QVariantMap setFavourite(const QString& id, bool favourite, bool pending);
+    QVariantMap setCollections(const QString& id, const QVariantList& refs);
+    QVariantMap joinTeam(const QVariantMap& card);
     QVariantMap player() const;
     QVariantMap settings() const;
+    QVariantList collections() const;
 
 private:
     QVariantMap parseResponse(char* response) const;

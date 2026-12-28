@@ -1,10 +1,12 @@
 mod common;
 
-use common::card;
+use common::{card, card_bytes};
 use creature_journal_core::ffi::{
-    cj_card_from_ndef, cj_free_string, cj_journal_add_card, cj_journal_mark_discovery,
+    cj_card_from_ndef, cj_free_string, cj_journal_add_card, cj_journal_join_team,
+    cj_journal_mark_discovery, cj_journal_set_collections, cj_journal_set_favourite,
+    cj_journal_update_collections,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::ffi::{CStr, CString};
 
 unsafe fn response(pointer: *mut std::os::raw::c_char) -> Value {
@@ -63,5 +65,243 @@ fn ffi_ndef_returns_raw_card_and_creature() {
         assert_eq!(parsed["ok"], true);
         assert!(!parsed["result"]["card"].as_str().unwrap().is_empty());
         assert_eq!(parsed["result"]["creature"]["name"], "Bill Cyber");
+    }
+}
+
+#[test]
+fn ffi_merges_collections_and_persists() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let initial = CString::new(
+        json!([
+            {"slug": "alpha", "name": "Alpha", "amount": 1},
+            {"slug": "gamma", "name": "Gamma", "amount": 4}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    let update = CString::new(
+        json!([
+            {"slug": "ALPHA", "name": "Alpha new", "amount": 2},
+            {"slug": "beta", "name": "Beta", "amount": 3}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    unsafe {
+        let first = response(cj_journal_update_collections(
+            path.as_ptr(),
+            initial.as_ptr(),
+        ));
+        assert_eq!(first["ok"], true);
+        let merged = response(cj_journal_update_collections(
+            path.as_ptr(),
+            update.as_ptr(),
+        ));
+        assert_eq!(merged["ok"], true);
+        let refs = merged["result"].as_array().unwrap();
+        assert_eq!(refs.len(), 3);
+        assert_eq!(refs[0]["slug"], "alpha");
+        assert_eq!(refs[0]["name"], "Alpha new");
+        assert_eq!(refs[0]["amount"], 2);
+        assert_eq!(refs[1]["slug"], "beta");
+        assert_eq!(refs[2]["slug"], "gamma");
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["collections"][0]["name"], "Alpha new");
+    assert_eq!(saved["collections"][2]["slug"], "gamma");
+}
+
+#[test]
+fn ffi_favourite_updates_are_persisted() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let favourite = response(cj_journal_set_favourite(path.as_ptr(), id.as_ptr(), 1, 1));
+        assert_eq!(favourite["ok"], true);
+        assert_eq!(favourite["result"]["favourite"], true);
+        assert_eq!(favourite["result"]["favourite_pending"], true);
+        let cleared = response(cj_journal_set_favourite(path.as_ptr(), id.as_ptr(), 0, 0));
+        assert_eq!(cleared["ok"], true);
+        assert!(cleared["result"].get("favourite").is_none());
+        assert!(cleared["result"].get("favourite_pending").is_none());
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(saved["creatures"]["D08C"].get("favourite").is_none());
+    assert!(saved["creatures"]["D08C"]
+        .get("favourite_pending")
+        .is_none());
+}
+
+#[test]
+fn ffi_sets_creature_collections() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let refs =
+        CString::new(json!([{"slug": "alpha", "name": "Alpha", "amount": 2}]).to_string()).unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let updated = response(cj_journal_set_collections(
+            path.as_ptr(),
+            id.as_ptr(),
+            refs.as_ptr(),
+        ));
+        assert_eq!(updated["ok"], true);
+        assert_eq!(updated["result"]["collections"][0]["slug"], "alpha");
+        assert_eq!(updated["result"]["collections"][0]["amount"], 2);
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        saved["creatures"]["D08C"]["collections"][0]["name"],
+        "Alpha"
+    );
+}
+
+#[test]
+fn ffi_merged_discovery_folds_duplicate_find() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let event = CString::new("39C3").unwrap();
+    let counted = CString::new("counted").unwrap();
+    let merged_status = CString::new("merged").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let first = response(cj_journal_mark_discovery(
+            path.as_ptr(),
+            id.as_ptr(),
+            event.as_ptr(),
+            counted.as_ptr(),
+        ));
+        assert_eq!(first["ok"], true);
+        let added_again = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added_again["ok"], true);
+        assert_eq!(added_again["result"]["found"].as_array().unwrap().len(), 2);
+        let merged = response(cj_journal_mark_discovery(
+            path.as_ptr(),
+            id.as_ptr(),
+            event.as_ptr(),
+            merged_status.as_ptr(),
+        ));
+        assert_eq!(merged["ok"], true);
+        let found = merged["result"]["found"].as_array().unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0]["sync"], "counted");
+        assert_eq!(found[0]["event_id"], "39C3");
+    }
+}
+
+#[test]
+fn ffi_join_team_removes_pending_and_allows_missing_entry() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let data = card_bytes("Bill Cyber", 0x03, 0xD08C, 0x05, "hello");
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        assert_eq!(added["result"]["is_team_card"], true);
+        let card = CString::new(added["result"].to_string()).unwrap();
+        let joined = response(cj_journal_join_team(path.as_ptr(), card.as_ptr()));
+        assert_eq!(joined["ok"], true);
+        assert_eq!(joined["result"]["found"].as_array().unwrap().len(), 0);
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(saved["creatures"].get("D08C").is_none());
+        assert_eq!(saved["player"]["team_id"], "D08C");
+        assert_eq!(saved["player"]["team_name"], "Bill Cyber");
+        assert_eq!(
+            saved["player"]["team_card"]["found"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        let joined_again = response(cj_journal_join_team(path.as_ptr(), card.as_ptr()));
+        assert_eq!(joined_again["ok"], true);
     }
 }

@@ -76,6 +76,7 @@ Page {
         horizontalAlignment: Text.AlignHCenter
         color: Theme.secondaryHighlightColor
         visible: text.length > 0
+        wrapMode: Text.WordWrap
     }
 
     Connections {
@@ -86,7 +87,26 @@ Page {
             status.text = ""
             pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: creature })
         }
+        onTeamCardScanned: function(creature) {
+            status.text = qsTr("Joining team %1 ...").arg(creature.name || creature.creature_id_hex)
+            playerService.joinTeam(creature)
+        }
         onScanFailed: function(message) {
+            status.text = message
+        }
+    }
+
+    Connections {
+        target: playerService
+        onTeamJoined: function(card) {
+            page.reload()
+            status.text = qsTr("Team joined: %1").arg(card.name || card.creature_id_hex)
+            pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: card })
+        }
+        onPlayerError: function(message) {
+            status.text = message
+        }
+        onRegistrationFailed: function(message) {
             status.text = message
         }
     }
