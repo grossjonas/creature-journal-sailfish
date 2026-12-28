@@ -190,11 +190,12 @@ Page {
 
     Component.onCompleted: reload()
 
-    SilicaListView {
+    SilicaFlickable {
         id: list
         anchors.fill: parent
-        model: page.visibleCreatures
-        header: Column {
+        contentHeight: headerColumn.height + cardFlow.height + Theme.paddingLarge
+        Column {
+            id: headerColumn
             width: list.width
             spacing: Theme.paddingLarge
 
@@ -236,6 +237,9 @@ Page {
                     MenuItem { text: qsTr("Event"); onClicked: page.setSortCriteria("event") }
                 }
             }
+            Components.CardSizeButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
@@ -245,27 +249,15 @@ Page {
                 wrapMode: Text.WordWrap
             }
         }
-        delegate: BackgroundItem {
-            id: delegate
-            width: list.width
-            height: card.height + Theme.paddingLarge * 2
-
-            Components.CreatureCard {
-                id: card
-                anchors.centerIn: parent
-                pixelSize: 3
-                spriteData: modelData.sprite_data || ""
-                typeName: modelData.type || "Default"
-                creatureName: modelData.name || modelData.creature_id_hex
-                traits: [modelData.trait1 || "", modelData.trait2 || "", modelData.trait3 || ""]
-                cardId: modelData.verified
-                    ? (modelData.event_id_hex || "") + "-" + modelData.creature_id_hex
-                    : ""
-                typeColor: modelData.type_color || "#d86830"
-                textColor: modelData.text_color || "#ffffff"
-                palette: modelData.palette || []
+        Components.CardFlow {
+            id: cardFlow
+            y: headerColumn.height + Theme.paddingLarge
+            entries: page.visibleCreatures
+            cardSize: page.settings.card_size || 2
+            availableWidth: list.width
+            onEntryClicked: function(entry) {
+                pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: entry })
             }
-            onClicked: pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: modelData })
         }
         VerticalScrollDecorator { }
         PullDownMenu {

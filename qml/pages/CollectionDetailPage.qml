@@ -10,6 +10,7 @@ Page {
     property var cached: ({})
     property var entries: []
     property var own: ({})
+    property var settings: journalBridge.settings()
     property string sortCriteria: "collection"
     property string statusText: ""
     property bool downloading: false
@@ -113,11 +114,12 @@ Page {
         }
     }
 
-    SilicaListView {
+    SilicaFlickable {
         id: list
         anchors.fill: parent
-        model: page.entries
-        header: Column {
+        contentHeight: headerColumn.height + cardFlow.height + Theme.paddingLarge
+        Column {
+            id: headerColumn
             width: list.width
             spacing: Theme.paddingLarge
 
@@ -160,6 +162,9 @@ Page {
                     MenuItem { text: qsTr("Event"); onClicked: { page.sortCriteria = "event"; page.reload() } }
                 }
             }
+            Components.CardSizeButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
             BusyIndicator {
                 anchors.horizontalCenter: parent.horizontalCenter
                 running: page.downloading
@@ -184,38 +189,17 @@ Page {
                 wrapMode: Text.WordWrap
             }
         }
-        delegate: BackgroundItem {
-            width: list.width
-            height: card.height + statusLabel.height + Theme.paddingLarge * 3
-
-            Components.CreatureCard {
-                id: card
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: parent.top
-                anchors.topMargin: Theme.paddingLarge
-                pixelSize: 3
-                spriteData: modelData.sprite_data || ""
-                typeName: modelData.creature_type || "Default"
-                creatureName: modelData.name || modelData.creature_id
-                traits: modelData.traits || []
-                cardId: modelData.event_id
-                    ? modelData.event_id + "-" + modelData.creature_id
-                    : ""
-                typeColor: modelData.type_color || "#d86830"
-                textColor: modelData.text_color || "#ffffff"
-                palette: modelData.palette || []
-                blurred: !page.isFound(modelData)
+        Components.CardFlow {
+            id: cardFlow
+            y: headerColumn.height + Theme.paddingLarge
+            entries: page.entries
+            cardSize: page.settings.card_size || 2
+            collectionMode: true
+            ownCreatures: page.own
+            availableWidth: list.width
+            onEntryClicked: function(entry) {
+                page.openEntry(entry)
             }
-            Label {
-                id: statusLabel
-                anchors.top: card.bottom
-                anchors.topMargin: Theme.paddingSmall
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: page.isFound(modelData) ? qsTr("Found") : qsTr("Not discovered yet")
-                color: Theme.secondaryColor
-                font.pixelSize: Theme.fontSizeSmall
-            }
-            onClicked: page.openEntry(modelData)
         }
         VerticalScrollDecorator { }
     }
@@ -248,7 +232,13 @@ Page {
     }
     Connections {
         target: journalBridge
-        onJournalChanged: page.reload()
+        onJournalChanged: {
+            page.settings = journalBridge.settings()
+            page.reload()
+        }
+        onSettingsChanged: function(settings) {
+            page.settings = settings
+        }
     }
     Connections {
         target: playerService

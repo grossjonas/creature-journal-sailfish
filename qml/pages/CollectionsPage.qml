@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components" as Components
 
 Page {
     id: page
@@ -36,11 +37,27 @@ Page {
         var total = cached.entries !== undefined
             ? entries.length
             : Math.max(reference.amount || 0, ownList.length)
+        var preview = null
+        if (entries.length > 0) {
+            preview = entries[0]
+            if (cached.icon_id) {
+                for (var k = 0; k < entries.length; ++k) {
+                    if (String(entries[k].creature_id).toUpperCase() === String(cached.icon_id).toUpperCase()) {
+                        preview = entries[k]
+                        break
+                    }
+                }
+            }
+        } else if (ownList.length > 0) {
+            preview = ownList[0]
+        }
         return {
             found: found,
             total: total,
             complete: total > 0 && found === total
-                && (cached.entries !== undefined || (reference.amount || 0) > 0)
+                && (cached.entries !== undefined || (reference.amount || 0) > 0),
+            progress: total > 0 ? found / total : 0,
+            preview: preview
         }
     }
 
@@ -75,28 +92,60 @@ Page {
         delegate: BackgroundItem {
             id: delegate
             width: list.width
-            height: column.height + Theme.paddingLarge * 2
+            height: row.height + Theme.paddingLarge * 2
             property var collectionInfo: page.info(modelData)
 
-            Column {
-                id: column
+            Row {
+                id: row
                 x: Theme.horizontalPageMargin
                 y: Theme.paddingLarge
                 width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingSmall
+                spacing: Theme.paddingLarge
+                height: Math.max(column.height, preview.visible ? preview.height : 0)
 
-                Label {
-                    text: modelData.name
-                    color: delegate.highlighted ? Theme.highlightColor : Theme.primaryColor
-                    font.pixelSize: Theme.fontSizeLarge
-                    wrapMode: Text.WordWrap
+                Components.SpritePreview {
+                    id: preview
+                    visible: collectionInfo.preview !== null
+                    spriteData: collectionInfo.preview ? collectionInfo.preview.sprite_data : ""
+                    palette: collectionInfo.preview ? collectionInfo.preview.palette : []
+                    typeColor: collectionInfo.preview ? collectionInfo.preview.type_color : "#d86830"
+                    blurred: !collectionInfo.complete
+                    pixelSize: 1
                 }
-                Label {
-                    text: collectionInfo.complete
-                        ? qsTr("Complete: %1 cards").arg(collectionInfo.total)
-                        : qsTr("%1 of %2 cards").arg(collectionInfo.found).arg(collectionInfo.total)
-                    color: collectionInfo.complete ? Theme.primaryColor : Theme.secondaryColor
-                    font.pixelSize: Theme.fontSizeSmall
+                Column {
+                    id: column
+                    width: parent.width - (preview.visible ? preview.width + parent.spacing : 0)
+                    spacing: Theme.paddingSmall
+
+                    Label {
+                        text: modelData.name
+                        color: delegate.highlighted ? Theme.highlightColor : Theme.primaryColor
+                        font.pixelSize: Theme.fontSizeLarge
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
+                        text: collectionInfo.complete
+                            ? qsTr("Complete: %1 cards").arg(collectionInfo.total)
+                            : qsTr("%1 of %2 cards").arg(collectionInfo.found).arg(collectionInfo.total)
+                        color: collectionInfo.complete ? Theme.primaryColor : Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                    Item {
+                        width: parent.width
+                        height: 6
+                        visible: !collectionInfo.complete && collectionInfo.total > 0
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 3
+                            color: Theme.secondaryColor
+                            Rectangle {
+                                width: parent.width * collectionInfo.progress
+                                height: parent.height
+                                radius: 3
+                                color: Theme.highlightColor
+                            }
+                        }
+                    }
                 }
             }
             onClicked: pageStack.push(Qt.resolvedUrl("CollectionDetailPage.qml"), { slug: modelData.slug })
