@@ -26,6 +26,7 @@ OTHER_FILES += qml/creature-journal-sailfish.qml \
     qml/pages/CollectionsPage.qml \
     qml/pages/MorePage.qml \
     qml/pages/PlayerPage.qml \
+    qml/pages/SettingsPage.qml \
     qml/cover/CoverPage.qml \
     rpm/creature-journal-sailfish.yaml \
     rpm/creature-journal-sailfish.spec \

@@ -78,6 +78,9 @@ PlayerService::PlayerService(JournalBridge* journal, ApiClient* api, QObject* pa
     connect(m_api, &ApiClient::journalLinked, this, &PlayerService::journalLinked);
     connect(m_api, &ApiClient::teamDiscoveryFinished, this, &PlayerService::teamDiscoveryFinished);
     connect(m_api, &ApiClient::requestFailedFor, this, &PlayerService::apiRequestFailed);
+    connect(m_journal, &JournalBridge::journalChanged, this, [this]() {
+        emit playerChanged(player());
+    });
 }
 
 QVariantMap PlayerService::publicPlayer(QVariantMap player) const

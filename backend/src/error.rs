@@ -10,6 +10,10 @@ pub enum CoreError {
     Base64(#[from] base64::DecodeError),
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("invalid journal backup: {0}")]
+    InvalidBackup(String),
+    #[error("unsupported journal backup version: {0}")]
+    UnsupportedBackupVersion(i64),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }

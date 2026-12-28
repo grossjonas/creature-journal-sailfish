@@ -21,6 +21,11 @@ Page {
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Settings")
+                onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Sync discoveries")
                 onClicked: {
                     page.statusText = ""
