@@ -42,6 +42,7 @@ fn ffi_add_list_and_mark_discovery() {
         ));
         assert_eq!(added["ok"], true);
         assert_eq!(added["result"]["creature_id_hex"], "D08C");
+        assert_eq!(added["result"]["card_type"], 3);
         let marked = response(cj_journal_mark_discovery(
             path.as_ptr(),
             id.as_ptr(),

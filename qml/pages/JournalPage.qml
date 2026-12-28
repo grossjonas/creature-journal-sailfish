@@ -5,13 +5,146 @@ Page {
     id: page
     allowedOrientations: Orientation.All
     property var creatures: journalBridge.list()
+    property var visibleCreatures: []
     property var settings: journalBridge.settings()
+    property string searchQuery: ""
+    property string sortCriteria: "newest"
+    property string filterMode: "all"
     property bool previewOpen: false
     property int pendingScanAction: 0
     property var pendingScanCreature: ({})
 
+    function timeFor(creature) {
+        var latest = 0
+        var found = creature.found || []
+        for (var i = 0; i < found.length; ++i) {
+            latest = Math.max(latest, Number(found[i].timestamp || found[i].time || 0))
+        }
+        return latest
+    }
+
+    function matchesQuery(creature, query) {
+        var fields = [creature.name, creature.trait1, creature.trait2, creature.trait3,
+            creature.secret, creature.creature_id_hex, creature.type]
+        for (var i = 0; i < fields.length; ++i) {
+            if (String(fields[i] || "").toLowerCase().indexOf(query) >= 0) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function matchesFilter(creature) {
+        if (filterMode === "favourites") {
+            return creature.favourite === true
+        }
+        if (filterMode === "verified") {
+            return creature.verified === true
+        }
+        if (filterMode === "unverified") {
+            return creature.verified !== true
+        }
+        return true
+    }
+
+    function compareCreatures(a, b) {
+        var result = 0
+        if (sortCriteria === "name") {
+            var aName = String(a.name || "").toLowerCase()
+            var bName = String(b.name || "").toLowerCase()
+            result = aName < bName ? -1 : (aName > bName ? 1 : 0)
+        } else if (sortCriteria === "type") {
+            var aType = a.card_type === undefined ? String(a.type || "").toLowerCase() : Number(a.card_type)
+            var bType = b.card_type === undefined ? String(b.type || "").toLowerCase() : Number(b.card_type)
+            result = aType < bType ? -1 : (aType > bType ? 1 : 0)
+        } else if (sortCriteria === "id") {
+            var aId = a.creature_id_hex || ""
+            var bId = b.creature_id_hex || ""
+            result = aId < bId ? -1 : (aId > bId ? 1 : 0)
+        } else if (sortCriteria === "event") {
+            var aEvent = a.event_id_hex || ""
+            var bEvent = b.event_id_hex || ""
+            result = aEvent < bEvent ? -1 : (aEvent > bEvent ? 1 : 0)
+        } else {
+            var aTime = timeFor(a)
+            var bTime = timeFor(b)
+            if (aTime === 0 && bTime !== 0) {
+                return 1
+            }
+            if (bTime === 0 && aTime !== 0) {
+                return -1
+            }
+            result = sortCriteria === "oldest" ? aTime - bTime : bTime - aTime
+        }
+        if (result !== 0) {
+            return result
+        }
+        var aId = a.creature_id_hex || ""
+        var bId = b.creature_id_hex || ""
+        return aId < bId ? -1 : (aId > bId ? 1 : 0)
+    }
+
+    function applyView() {
+        var query = searchQuery.toLowerCase()
+        var result = []
+        for (var i = 0; i < creatures.length; ++i) {
+            var creature = creatures[i]
+            if (!matchesFilter(creature)) {
+                continue
+            }
+            if (query.length > 0 && !matchesQuery(creature, query)) {
+                continue
+            }
+            result.push(creature)
+        }
+        result.sort(compareCreatures)
+        visibleCreatures = result
+    }
+
     function reload() {
         creatures = journalBridge.list()
+        sortCriteria = settings.sort_criteria || "newest"
+        applyView()
+    }
+
+    function setSortCriteria(criteria) {
+        var previous = sortCriteria
+        sortCriteria = criteria
+        applyView()
+        var fields = {}
+        fields.sort_criteria = criteria
+        var response = journalBridge.updateSettings(fields)
+        if (!response.ok) {
+            sortCriteria = previous
+            applyView()
+            status.text = response.error || qsTr("Could not save setting")
+        }
+    }
+
+    function setFilter(mode) {
+        filterMode = mode
+        applyView()
+    }
+
+    function sortIndex() {
+        return Math.max(0, ["newest", "oldest", "name", "type", "id", "event"]
+            .indexOf(sortCriteria))
+    }
+
+    function emptyText() {
+        if (searchQuery.length > 0) {
+            return qsTr("No creatures found matching \"%1\"").arg(searchQuery)
+        }
+        if (filterMode === "favourites") {
+            return qsTr("No favourites yet")
+        }
+        if (filterMode === "verified") {
+            return qsTr("No verified creatures")
+        }
+        if (filterMode === "unverified") {
+            return qsTr("No unverified creatures")
+        }
+        return qsTr("No creatures yet. Scan an NFC tag to get started!")
     }
 
     function existingCreature(id) {
@@ -39,12 +172,62 @@ Page {
         playerService.joinTeam(creature)
     }
 
+    Component.onCompleted: reload()
+
     SilicaListView {
         id: list
         anchors.fill: parent
-        model: page.creatures
-        header: PageHeader {
-            title: qsTr("Creature Journal")
+        model: page.visibleCreatures
+        header: Column {
+            width: list.width
+            spacing: Theme.paddingLarge
+
+            PageHeader {
+                title: qsTr("Creature Journal")
+            }
+            TextField {
+                id: searchField
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                placeholderText: qsTr("Search creatures...")
+                text: page.searchQuery
+                onTextChanged: {
+                    page.searchQuery = text
+                    page.applyView()
+                }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: page.searchQuery.length > 0
+                text: qsTr("Clear search")
+                onClicked: {
+                    page.searchQuery = ""
+                    searchField.text = ""
+                    page.applyView()
+                }
+            }
+            ComboBox {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                label: qsTr("Sort")
+                currentIndex: page.sortIndex()
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Newest first"); onClicked: page.setSortCriteria("newest") }
+                    MenuItem { text: qsTr("Oldest first"); onClicked: page.setSortCriteria("oldest") }
+                    MenuItem { text: qsTr("Name"); onClicked: page.setSortCriteria("name") }
+                    MenuItem { text: qsTr("Type"); onClicked: page.setSortCriteria("type") }
+                    MenuItem { text: qsTr("ID"); onClicked: page.setSortCriteria("id") }
+                    MenuItem { text: qsTr("Event"); onClicked: page.setSortCriteria("event") }
+                }
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                text: page.emptyText()
+                visible: page.visibleCreatures.length === 0
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
+            }
         }
         delegate: BackgroundItem {
             id: delegate
@@ -74,6 +257,22 @@ Page {
         }
         VerticalScrollDecorator { }
         PullDownMenu {
+            MenuItem {
+                text: qsTr("All creatures")
+                onClicked: page.setFilter("all")
+            }
+            MenuItem {
+                text: qsTr("Favourites")
+                onClicked: page.setFilter("favourites")
+            }
+            MenuItem {
+                text: qsTr("Verified")
+                onClicked: page.setFilter("verified")
+            }
+            MenuItem {
+                text: qsTr("Unverified")
+                onClicked: page.setFilter("unverified")
+            }
             MenuItem {
                 text: qsTr("Scan card")
                 onClicked: nfcScanner.scan()
@@ -185,11 +384,13 @@ Page {
     Connections {
         target: journalBridge
         onJournalChanged: {
-            page.reload()
             page.settings = journalBridge.settings()
+            page.reload()
         }
         onSettingsChanged: function(settings) {
             page.settings = settings
+            page.sortCriteria = settings.sort_criteria || "newest"
+            page.applyView()
         }
     }
 
