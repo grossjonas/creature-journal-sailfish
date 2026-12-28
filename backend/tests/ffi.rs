@@ -53,6 +53,39 @@ fn ffi_add_list_and_mark_discovery() {
 }
 
 #[test]
+fn ffi_add_card_preserves_tag_uid_and_zero_read_counter() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let uid = CString::new("04a1b2c3").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            uid.as_ptr(),
+            0,
+        ));
+        assert_eq!(added["ok"], true);
+        assert_eq!(added["result"]["found"][0]["uid"], "04a1b2c3");
+        assert_eq!(added["result"]["found"][0]["reads"], 0);
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["creatures"]["D08C"]["found"][0]["uid"], "04a1b2c3");
+    assert_eq!(saved["creatures"]["D08C"]["found"][0]["reads"], 0);
+}
+
+#[test]
 fn ffi_ndef_returns_raw_card_and_creature() {
     let payload = card();
     let record_type = b"mysteryhack.com:cc1";

@@ -350,7 +350,11 @@ void PlayerService::joinTeam(const QVariantMap& card)
     }
     m_joiningTeam = true;
     m_teamCard = card;
-    m_api->discoverTeam(playerId, key, creatureId, secret);
+    const QString uid = card.value(QStringLiteral("tag_uid")).toString();
+    const int reads = card.contains(QStringLiteral("tag_reads"))
+        ? card.value(QStringLiteral("tag_reads")).toInt()
+        : -1;
+    m_api->discoverTeam(playerId, key, creatureId, secret, uid, reads);
 }
 
 void PlayerService::teamDiscoveryFinished(const QVariantMap& reply, const QString& playerId,
@@ -374,7 +378,10 @@ void PlayerService::teamDiscoveryFinished(const QVariantMap& reply, const QStrin
 
 void PlayerService::joinedTeam(const QVariantMap& card)
 {
-    const QVariantMap saved = m_journal->joinTeam(card);
+    QVariantMap storedCard = card;
+    storedCard.remove(QStringLiteral("tag_uid"));
+    storedCard.remove(QStringLiteral("tag_reads"));
+    const QVariantMap saved = m_journal->joinTeam(storedCard);
     if (!saved.value(QStringLiteral("ok")).toBool()) {
         emit playerError(saved.value(QStringLiteral("error")).toString());
         return;
