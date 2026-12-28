@@ -25,6 +25,19 @@ fn creature_json(creature: &Creature) -> Value {
     object.insert("trait3".into(), json!(creature.trait3()));
     object.insert("secret".into(), json!(creature.secret_str()));
     object.insert("type".into(), json!(creature.card_type().name));
+    object.insert("sprite_data".into(), json!(BASE64.encode(&creature.sprite)));
+    object.insert(
+        "type_color".into(),
+        json!(creature.card_type().color.clone()),
+    );
+    object.insert(
+        "text_color".into(),
+        json!(creature.card_type().text_color.clone()),
+    );
+    object.insert(
+        "palette".into(),
+        json!(creature.card_type().palette.clone()),
+    );
     object.insert("is_team_card".into(), json!(creature.is_team_card()));
     object.insert("is_valid".into(), json!(creature.is_valid()));
     value

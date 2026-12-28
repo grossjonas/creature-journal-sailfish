@@ -79,6 +79,21 @@ fn collection_api_json_is_parsed_and_sorted() {
 }
 
 #[test]
+fn collection_entry_json_contains_rendering_data() {
+    let collection = CreatureCollection::from_api_json(&collection_body()).unwrap();
+    let entry = collection
+        .entries
+        .iter()
+        .find(|entry| entry.creature_id_hex == "D08C")
+        .unwrap();
+    let value = entry.to_json();
+    assert_eq!(value["type_color"], "#ffff04");
+    assert_eq!(value["text_color"], "#000000");
+    assert_eq!(value["palette"].as_array().unwrap().len(), 16);
+    assert_eq!(value["sprite_data"], "MzMz");
+}
+
+#[test]
 fn collection_local_json_round_trip() {
     let collection = CreatureCollection::from_api_json(&collection_body()).unwrap();
     let restored = CreatureCollection::from_json(&collection.to_json()).unwrap();
