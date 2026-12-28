@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -264,4 +265,50 @@ QVariantList JournalBridge::collections() const
         return {};
     }
     return document.object().value(QStringLiteral("collections")).toArray().toVariantList();
+}
+
+QVariantMap JournalBridge::collectionCache() const
+{
+    const QByteArray cachePath = QFile::encodeName(
+        QFileInfo(m_journalPath).dir().filePath(QStringLiteral("collections.json")));
+    return parseResponse(cj_collection_cache_read(cachePath.constData()));
+}
+
+QVariantMap JournalBridge::storeCollection(const QVariantMap& apiResponse)
+{
+    const QByteArray cachePath = QFile::encodeName(
+        QFileInfo(m_journalPath).dir().filePath(QStringLiteral("collections.json")));
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(apiResponse)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_collection_cache_fetch(cachePath.constData(), json.constData()));
+}
+
+QVariantList JournalBridge::inCollection(const QString& slug)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray slugBytes = slug.toUtf8();
+    const QVariantMap response = parseResponse(cj_journal_in_collection(path.constData(), slugBytes.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return {};
+    }
+    return response.value(QStringLiteral("result")).toList();
+}
+
+QVariantList JournalBridge::collectionCards(const QString& slug, const QVariantList& downloaded)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray slugBytes = slug.toUtf8();
+    const QByteArray json = QJsonDocument(QJsonArray::fromVariantList(downloaded)).toJson(QJsonDocument::Compact);
+    const QVariantMap response = parseResponse(cj_journal_collection_cards(
+        path.constData(), slugBytes.constData(), json.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return {};
+    }
+    return response.value(QStringLiteral("result")).toList();
+}
+
+QVariantMap JournalBridge::noteCollection(const QVariantMap& collection)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(collection)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_journal_note_collection(path.constData(), json.constData()));
 }

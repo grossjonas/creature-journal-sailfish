@@ -2,7 +2,8 @@
 
 use crate::altcha::solve_altcha;
 use crate::backup::{export_backup, import_backup};
-use crate::collection::CollectionRef;
+use crate::collection::{CollectionEntry, CollectionRef, CreatureCollection};
+use crate::collection_cache::CollectionCache;
 use crate::journal::{CreatureStorage, JournalStore};
 use crate::ndef::creature_from_ndef;
 use crate::{CoreError, Creature};
@@ -25,6 +26,16 @@ fn creature_json(creature: &Creature) -> Value {
     object.insert("is_team_card".into(), json!(creature.is_team_card()));
     object.insert("is_valid".into(), json!(creature.is_valid()));
     value
+}
+
+fn collection_cache_json(cache: &CollectionCache) -> Value {
+    Value::Object(
+        cache
+            .collections()
+            .iter()
+            .map(|(slug, collection)| (slug.clone(), collection.to_json()))
+            .collect(),
+    )
 }
 
 fn respond(result: Result<Value, CoreError>) -> *mut c_char {
@@ -263,6 +274,94 @@ pub unsafe extern "C" fn cj_journal_join_team(
         let mut storage = CreatureStorage::open(path);
         let creature = storage.join_team(creature)?;
         Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_collection_cache_read(path: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        Ok(collection_cache_json(&CollectionCache::open(path)))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_collection_cache_fetch(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let value: Value = serde_json::from_str(&update)?;
+        let collection = CreatureCollection::from_api_json(&value)
+            .ok_or_else(|| CoreError::InvalidCard("invalid collection".into()))?;
+        let mut cache = CollectionCache::open(path);
+        cache.put(collection.clone())?;
+        Ok(collection.to_json())
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_in_collection(
+    path: *const c_char,
+    slug: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let slug = unsafe { text(slug) }?;
+        let storage = CreatureStorage::open(path);
+        Ok(Value::Array(
+            storage
+                .in_collection(&slug)
+                .into_iter()
+                .map(creature_json)
+                .collect(),
+        ))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_collection_cards(
+    path: *const c_char,
+    slug: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let slug = unsafe { text(slug) }?;
+        let update = unsafe { text(update) }?;
+        let downloaded: Vec<Value> = serde_json::from_str(&update)?;
+        let entries = downloaded
+            .iter()
+            .map(CollectionEntry::from_json)
+            .collect::<Result<Vec<_>, _>>()?;
+        let storage = CreatureStorage::open(path);
+        let cards = storage.collection_cards(&slug, &entries);
+        Ok(Value::Array(
+            cards.iter().map(CollectionEntry::to_json).collect(),
+        ))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_note_collection(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let value: Value = serde_json::from_str(&update)?;
+        let collection = CreatureCollection::from_json(&value)?;
+        let mut storage = CreatureStorage::open(path);
+        let updated = storage.note_collection(&collection)?;
+        Ok(json!({"updated": updated}))
     })();
     respond(result)
 }

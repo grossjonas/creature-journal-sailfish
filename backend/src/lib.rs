@@ -1,6 +1,7 @@
 pub mod altcha;
 pub mod backup;
 pub mod collection;
+pub mod collection_cache;
 pub mod creature;
 pub mod creature_type;
 pub mod discovery;

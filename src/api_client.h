@@ -33,6 +33,7 @@ public:
 
 signals:
     void collectionLoaded(const QVariantMap& collection);
+    void collectionLoadedFor(const QString& slug, const QVariantMap& collection);
     void challengeLoaded(const QVariantMap& challenge);
     void playerRegistered(const QVariantMap& reply);
     void playerInfoLoaded(const QVariantMap& info, const QString& playerId);
