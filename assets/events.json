@@ -1,0 +1,128 @@
+{
+  "events": [
+    {
+      "event_id": "39C3",
+      "slug": "39C3",
+      "timezone": "Europe/Berlin",
+      "locale": "en",
+      "record_from": "2025-12-27T00:00:00",
+      "record_until": "2025-12-31T23:59:59",
+      "about": {
+        "name": "39th Chaos Communication Congress",
+        "short_name": "39C3",
+        "start_date": "2025-12-27",
+        "end_date": "2025-12-30",
+        "url": "https://events.ccc.de/congress/2025/infos/startpage.html",
+        "location": "CCH, Hamburg, Germany",
+        "table_name": "/bin/hacken && Mystery hack, Assembly, M8, Saal Y, 2. OG",
+        "table_url": "https://39c3.c3nav.de/l/binhacken-mystery-hack/@2,220.29,196.67,6"
+      },
+      "stats": {
+        "start_date": "2025-12-27T00:00:00",
+        "end_date": "2025-12-30T23:59:59",
+        "top_players": 128,
+        "card_supply": 1000
+      }
+    },
+    {
+      "event_id": "0162",
+      "slug": "NDW26",
+      "timezone": "Europe/Berlin",
+      "locale": "de",
+      "record_from": "2026-04-14T00:00:00",
+      "record_until": "2026-04-20T23:59:59",
+      "about": {
+        "name": "Nacht der Wissenschaft TH Bingen 2026",
+        "short_name": "Nacht der Wissenschaft",
+        "start_date": "2026-04-17",
+        "end_date": "2026-04-17",
+        "url": "https://www.bingen.science/",
+        "location": "TH Bingen, Bingen am Rhein, Germany",
+        "table_name": "Digitales Sammelkarten-Spiel, Gebäude 5, Foyer",
+        "table_url": "https://programm.bingen.science/ndw2026-aktionen/talk/8PASRJ/"
+      },
+      "stats": {
+        "start_date": "2026-04-17T16:00:00",
+        "end_date": "2026-04-18T00:00:00",
+        "top_players": 20,
+        "card_supply": 200
+      }
+    },
+    {
+      "event_id": "E924",
+      "slug": "GPN24",
+      "timezone": "Europe/Berlin",
+      "locale": "en",
+      "record_from": "2026-06-02T00:00:00",
+      "record_until": "2026-06-08T23:59:59",
+      "about": {
+        "name": "24. Gulaschprogrammiernacht",
+        "short_name": "GPN24",
+        "start_date": "2026-06-04",
+        "end_date": "2026-06-07",
+        "url": "https://entropia.de/GPN24",
+        "location": "Hochschule für Gestaltung (HfG), Karlsruhe, Germany",
+        "table_name": "Across from the Chaos Post",
+        "table_url": "#"
+      },
+      "stats": {
+        "start_date": "2026-06-04T13:00:00",
+        "end_date": "2026-06-07T16:00:00",
+        "top_players": 50,
+        "card_supply": 500
+      }
+    },
+    {
+      "event_id": "7768",
+      "slug": "Mdaach26",
+      "timezone": "Europe/Berlin",
+      "locale": "de",
+      "record_from": "2026-09-25T00:00:00",
+      "record_until": "2026-09-27T23:59:59",
+      "about": {
+        "name": "Macherdaach 2026",
+        "short_name": "Macherdaach",
+        "start_date": "2026-09-26",
+        "end_date": "2026-09-26",
+        "url": "https://ztl.space/macherdaach/",
+        "location": "Maria-Ward-Schule, Landau",
+        "table_name": "Aula 1. OG",
+        "table_url": "#"
+      },
+      "stats": {
+        "start_date": "2026-09-26T10:00:00",
+        "end_date": "2026-09-26T16:59:59",
+        "top_players": 33,
+        "card_supply": 200
+      }
+    },
+    {
+      "event_id": "40C3",
+      "slug": "40C3",
+      "timezone": "Europe/Berlin",
+      "locale": "en",
+      "record_from": "2026-12-26T00:00:00",
+      "record_until": "2026-12-31T23:59:59",
+      "about": {
+        "name": "40th Chaos Communication Congress",
+        "short_name": "40C3",
+        "start_date": "2026-12-27",
+        "end_date": "2026-12-30",
+        "url": "https://events.ccc.de/congress/2026/infos/startpage.html",
+        "location": "TBA",
+        "table_name": "TBA",
+        "table_url": "#"
+      },
+      "stats": {
+        "start_date": "2026-12-27T00:00:00",
+        "end_date": "2026-12-30T23:59:59",
+        "top_players": 100,
+        "card_supply": 2500
+      }
+    }
+  ],
+  "fallback_event": {
+    "event_id": "E15E",
+    "name": "Outside an event"
+  }
+}
