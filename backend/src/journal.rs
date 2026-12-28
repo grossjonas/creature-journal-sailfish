@@ -56,8 +56,34 @@ impl JournalStore {
         self.section_mut("player")
     }
 
+    pub fn settings(&self) -> Map<String, Value> {
+        self.data
+            .get("settings")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     pub fn settings_mut(&mut self) -> &mut Map<String, Value> {
         self.section_mut("settings")
+    }
+
+    pub fn update_settings(
+        &mut self,
+        fields: Map<String, Value>,
+    ) -> Result<Map<String, Value>, CoreError> {
+        {
+            let settings = self.settings_mut();
+            for (key, value) in fields {
+                if value.is_null() {
+                    settings.remove(&key);
+                } else {
+                    settings.insert(key, value);
+                }
+            }
+        }
+        self.save()?;
+        Ok(self.settings())
     }
 
     pub fn collections_mut(&mut self) -> &mut Vec<Value> {
@@ -102,6 +128,10 @@ impl JournalStore {
         }
         fs::rename(temporary, &self.file)?;
         Ok(())
+    }
+
+    pub fn snapshot(&self) -> Map<String, Value> {
+        self.data.clone()
     }
 
     pub fn replace_with(&mut self, journal: Map<String, Value>) -> Result<(), CoreError> {

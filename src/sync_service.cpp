@@ -31,6 +31,13 @@ QVariantMap SyncService::creature(const QString& id) const
     return {};
 }
 
+bool SyncService::syncWithCreaturedex() const
+{
+    const QVariantMap settings = m_journal->settings();
+    return !settings.contains(QStringLiteral("sync_with_creaturedex"))
+        || settings.value(QStringLiteral("sync_with_creaturedex")).toBool();
+}
+
 void SyncService::sync()
 {
     if (m_phase != Idle || !m_currentFavouriteId.isEmpty()) {
@@ -197,7 +204,7 @@ void SyncService::setFavourite(const QString& creatureId, bool favourite)
     const QVariantMap updated = saved.value(QStringLiteral("result")).toMap();
     emit creatureChanged(updated);
     if (m_phase == Idle) {
-        if (current.value(QStringLiteral("verified")).toBool()) {
+        if (current.value(QStringLiteral("verified")).toBool() && syncWithCreaturedex()) {
             sendFavourite(updated);
         }
     } else {
@@ -231,6 +238,10 @@ bool SyncService::sendFavourite(const QVariantMap& creature)
 void SyncService::nextFavourite()
 {
     if (m_phase != Favourites || !m_currentFavouriteId.isEmpty()) {
+        return;
+    }
+    if (!syncWithCreaturedex()) {
+        refreshPlayer();
         return;
     }
     while (m_favouriteIndex < m_favourites.size()) {

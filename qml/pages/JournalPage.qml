@@ -5,9 +5,38 @@ Page {
     id: page
     allowedOrientations: Orientation.All
     property var creatures: journalBridge.list()
+    property var settings: journalBridge.settings()
+    property bool previewOpen: false
+    property int pendingScanAction: 0
+    property var pendingScanCreature: ({})
 
     function reload() {
         creatures = journalBridge.list()
+    }
+
+    function existingCreature(id) {
+        var entries = journalBridge.list()
+        for (var i = 0; i < entries.length; ++i) {
+            if (entries[i].creature_id_hex === id) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function confirmScan(action, creature) {
+        pendingScanAction = action
+        pendingScanCreature = creature
+        pageStack.push(scanConfirmation)
+    }
+
+    function joinTeam(creature) {
+        if (settings.sync_with_creaturedex === false) {
+            status.text = qsTr("Sync with Creaturedex is disabled")
+            return
+        }
+        status.text = qsTr("Joining team %1 ...").arg(creature.name || creature.creature_id_hex)
+        playerService.joinTeam(creature)
     }
 
     SilicaListView {
@@ -81,15 +110,45 @@ Page {
 
     Connections {
         target: nfcScanner
-        onScanStarted: status.text = qsTr("Hold the card near the phone")
+        onScanStarted: {
+            previewOpen = false
+            status.text = qsTr("Hold the card near the phone")
+        }
         onScanFinished: function(creature) {
-            page.reload()
             status.text = ""
-            pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: creature })
+            if (!creature.verified && settings.scan_unverified !== true) {
+                confirmScan(1, creature)
+                return
+            }
+            if (existingCreature(creature.creature_id_hex) || settings.autosave === true) {
+                nfcScanner.saveScannedCard()
+                return
+            }
+            previewOpen = true
+            pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: creature, preview: true })
+        }
+        onCardSaved: function(creature) {
+            page.reload()
+            status.text = qsTr("Card saved: %1").arg(creature.name || creature.creature_id_hex)
+            if (settings.sync_with_creaturedex !== false) {
+                syncService.sync()
+            }
+            pendingScanAction = 0
+            if (previewOpen) {
+                previewOpen = false
+                pageStack.pop()
+            }
+        }
+        onScanDiscarded: {
+            previewOpen = false
+            pendingScanAction = 0
         }
         onTeamCardScanned: function(creature) {
-            status.text = qsTr("Joining team %1 ...").arg(creature.name || creature.creature_id_hex)
-            playerService.joinTeam(creature)
+            if (!creature.verified && settings.scan_unverified !== true) {
+                confirmScan(2, creature)
+            } else {
+                joinTeam(creature)
+            }
         }
         onScanFailed: function(message) {
             status.text = message
@@ -101,6 +160,7 @@ Page {
         onTeamJoined: function(card) {
             page.reload()
             status.text = qsTr("Team joined: %1").arg(card.name || card.creature_id_hex)
+            pendingScanAction = 0
             pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: card })
         }
         onPlayerError: function(message) {
@@ -119,6 +179,58 @@ Page {
         }
         onSyncFailed: function(message) {
             status.text = message
+        }
+    }
+
+    Connections {
+        target: journalBridge
+        onJournalChanged: {
+            page.reload()
+            page.settings = journalBridge.settings()
+        }
+        onSettingsChanged: function(settings) {
+            page.settings = settings
+        }
+    }
+
+    Component {
+        id: scanConfirmation
+        Dialog {
+            allowedOrientations: Orientation.All
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: column.height
+                Column {
+                    id: column
+                    width: parent.width
+                    DialogHeader {
+                        cancelText: qsTr("Cancel")
+                        acceptText: qsTr("Continue")
+                    }
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * Theme.horizontalPageMargin
+                        text: page.pendingScanAction === 2
+                            ? qsTr("This team card has an invalid signature. Join its team anyway?")
+                            : qsTr("This card has an invalid signature. Save it anyway?")
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+            onAccepted: {
+                if (page.pendingScanAction === 2) {
+                    page.joinTeam(page.pendingScanCreature)
+                } else {
+                    nfcScanner.saveScannedCard()
+                }
+                page.pendingScanAction = 0
+            }
+            onRejected: {
+                if (page.pendingScanAction === 1) {
+                    nfcScanner.discardScannedCard()
+                }
+                page.pendingScanAction = 0
+            }
         }
     }
 }

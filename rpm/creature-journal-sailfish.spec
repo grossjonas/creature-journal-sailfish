@@ -13,6 +13,7 @@ BuildRequires:  pkgconfig(Qt5Network)
 BuildRequires:  pkgconfig(sailfishapp)
 BuildRequires:  desktop-file-utils
 Requires:       sailfishsilica-qt5
+Requires:       sailfish-components-pickers-qt5
 
 %description
 Native Sailfish OS port of Creature Journal.

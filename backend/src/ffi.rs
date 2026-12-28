@@ -1,6 +1,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 use crate::altcha::solve_altcha;
+use crate::backup::{export_backup, import_backup};
 use crate::collection::CollectionRef;
 use crate::journal::{CreatureStorage, JournalStore};
 use crate::ndef::creature_from_ndef;
@@ -262,6 +263,46 @@ pub unsafe extern "C" fn cj_journal_join_team(
         let mut storage = CreatureStorage::open(path);
         let creature = storage.join_team(creature)?;
         Ok(creature_json(&creature))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_export(path: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let mut store = JournalStore::open(path);
+        export_backup(&mut store)
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_import(
+    path: *const c_char,
+    backup: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let backup = unsafe { text(backup) }?;
+        let mut store = JournalStore::open(path);
+        let count = import_backup(&mut store, &backup)?;
+        Ok(json!({"count": count}))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_journal_update_settings(
+    path: *const c_char,
+    update: *const c_char,
+) -> *mut c_char {
+    let result = (|| {
+        let path = unsafe { text(path) }?;
+        let update = unsafe { text(update) }?;
+        let fields: Map<String, Value> = serde_json::from_str(&update)?;
+        let mut store = JournalStore::open(path);
+        Ok(Value::Object(store.update_settings(fields)?))
     })();
     respond(result)
 }

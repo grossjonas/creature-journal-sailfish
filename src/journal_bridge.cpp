@@ -1,11 +1,22 @@
 #include "journal_bridge.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+
+namespace {
+QVariantMap failure(const QString& message)
+{
+    QVariantMap result;
+    result.insert(QStringLiteral("ok"), false);
+    result.insert(QStringLiteral("error"), message);
+    return result;
+}
+}
 
 JournalBridge::JournalBridge(QObject* parent)
     : QObject(parent)
@@ -136,6 +147,87 @@ QVariantMap JournalBridge::joinTeam(const QVariantMap& card)
     const QByteArray path = QFile::encodeName(m_journalPath);
     const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(card)).toJson(QJsonDocument::Compact);
     return parseResponse(cj_journal_join_team(path.constData(), json.constData()));
+}
+
+QVariantMap JournalBridge::updateSettings(const QVariantMap& fields)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    QJsonObject object;
+    for (auto it = fields.constBegin(); it != fields.constEnd(); ++it) {
+        if (!it.value().isValid() || it.value().isNull()) {
+            object.insert(it.key(), QJsonValue(QJsonValue::Null));
+        } else {
+            object.insert(it.key(), QJsonValue::fromVariant(it.value()));
+        }
+    }
+    const QByteArray json = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    const QVariantMap response = parseResponse(cj_journal_update_settings(path.constData(), json.constData()));
+    if (response.value(QStringLiteral("ok")).toBool()) {
+        emit settingsChanged(response.value(QStringLiteral("result")).toMap());
+    }
+    return response;
+}
+
+QVariantMap JournalBridge::exportJournal(const QString& directoryPath)
+{
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    QVariantMap response = parseResponse(cj_journal_export(path.constData()));
+    if (!response.value(QStringLiteral("ok")).toBool()) {
+        return response;
+    }
+    if (directoryPath.isEmpty()) {
+        return failure(QStringLiteral("No export directory selected"));
+    }
+    QDir directory(directoryPath);
+    if (!directory.exists()) {
+        return failure(QStringLiteral("Export directory does not exist"));
+    }
+    const QString base = directory.filePath(QStringLiteral("creature_journal_")
+        + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_hhmm")));
+    QString filePath = base + QStringLiteral(".journal");
+    for (int suffix = 1; QFile::exists(filePath); ++suffix) {
+        filePath = QStringLiteral("%1_%2.journal").arg(base).arg(suffix);
+    }
+    const QByteArray encoded = QJsonDocument(
+        QJsonObject::fromVariantMap(response.value(QStringLiteral("result")).toMap()))
+        .toJson(QJsonDocument::Compact);
+    const QString temporaryPath = filePath + QStringLiteral(".new");
+    QFile file(temporaryPath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return failure(file.errorString());
+    }
+    const qint64 written = file.write(encoded);
+    file.close();
+    if (written != encoded.size()) {
+        QFile::remove(temporaryPath);
+        return failure(QStringLiteral("Could not write backup"));
+    }
+    if (!QFile::rename(temporaryPath, filePath)) {
+        QFile::remove(temporaryPath);
+        return failure(QStringLiteral("Could not finalize backup"));
+    }
+    response.insert(QStringLiteral("path"), filePath);
+    return response;
+}
+
+QVariantMap JournalBridge::importJournal(const QString& filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return failure(file.errorString());
+    }
+    const QByteArray data = file.readAll();
+    file.close();
+    if (data.isEmpty()) {
+        return failure(QStringLiteral("Backup is empty"));
+    }
+    const QByteArray path = QFile::encodeName(m_journalPath);
+    QVariantMap response = parseResponse(cj_journal_import(path.constData(), data.constData()));
+    if (response.value(QStringLiteral("ok")).toBool()) {
+        emit journalChanged();
+        emit settingsChanged(settings());
+    }
+    return response;
 }
 
 QVariantMap JournalBridge::readSection(const QString& section) const

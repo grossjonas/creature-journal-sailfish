@@ -14,6 +14,7 @@ NfcScanner::NfcScanner(JournalBridge* journal, QObject* parent)
 
 void NfcScanner::scan()
 {
+    m_pendingCard.clear();
     if (m_process && m_process->state() != QProcess::NotRunning) {
         return;
     }
@@ -26,6 +27,7 @@ void NfcScanner::scan()
     connect(m_process, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished),
         this, &NfcScanner::processFinished);
     connect(m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        m_pendingCard.clear();
         QFile::remove(m_tempFile);
         emit scanFailed(m_process->errorString());
         Q_UNUSED(error);
@@ -36,8 +38,30 @@ void NfcScanner::scan()
     m_process->start();
 }
 
+void NfcScanner::saveScannedCard()
+{
+    if (m_pendingCard.isEmpty()) {
+        emit scanFailed(QStringLiteral("No scanned card"));
+        return;
+    }
+    const QVariantMap saved = m_journal->addCard(m_pendingCard);
+    if (!saved.value(QStringLiteral("ok")).toBool()) {
+        emit scanFailed(saved.value(QStringLiteral("error")).toString());
+        return;
+    }
+    m_pendingCard.clear();
+    emit cardSaved(saved.value(QStringLiteral("result")).toMap());
+}
+
+void NfcScanner::discardScannedCard()
+{
+    m_pendingCard.clear();
+    emit scanDiscarded();
+}
+
 void NfcScanner::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
+    m_pendingCard.clear();
     QByteArray data;
     QFile file(m_tempFile);
     if (file.open(QIODevice::ReadOnly)) {
@@ -60,11 +84,10 @@ void NfcScanner::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
         emit teamCardScanned(creature);
         return;
     }
-    const QByteArray card = QByteArray::fromBase64(result.value(QStringLiteral("card")).toString().toUtf8());
-    const QVariantMap saved = m_journal->addCard(card);
-    if (!saved.value(QStringLiteral("ok")).toBool()) {
-        emit scanFailed(saved.value(QStringLiteral("error")).toString());
+    m_pendingCard = QByteArray::fromBase64(result.value(QStringLiteral("card")).toString().toUtf8());
+    if (m_pendingCard.isEmpty()) {
+        emit scanFailed(QStringLiteral("Scanned card is empty"));
         return;
     }
-    emit scanFinished(saved.value(QStringLiteral("result")).toMap());
+    emit scanFinished(creature);
 }

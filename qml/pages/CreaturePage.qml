@@ -5,6 +5,7 @@ Page {
     id: page
     allowedOrientations: Orientation.All
     property var creature: ({})
+    property bool preview: false
     property string statusText: ""
 
     SilicaFlickable {
@@ -46,7 +47,25 @@ Page {
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: !creature.is_team_card
+                visible: page.preview
+                text: qsTr("Save to journal")
+                onClicked: {
+                    page.statusText = qsTr("Saving ...")
+                    nfcScanner.saveScannedCard()
+                }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: page.preview
+                text: qsTr("Discard")
+                onClicked: {
+                    nfcScanner.discardScannedCard()
+                    pageStack.pop()
+                }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !page.preview && !creature.is_team_card
                 text: creature.favourite ? qsTr("Remove favourite") : qsTr("Add favourite")
                 onClicked: {
                     page.statusText = ""
@@ -97,6 +116,20 @@ Page {
             if (operation === "getCardPng" && creatureId === page.creature.creature_id_hex) {
                 page.statusText = message
             }
+        }
+    }
+
+    Connections {
+        target: nfcScanner
+        onCardSaved: function(saved) {
+            if (saved.creature_id_hex === page.creature.creature_id_hex) {
+                page.creature = saved
+                page.preview = false
+                page.statusText = qsTr("Card saved")
+            }
+        }
+        onScanFailed: function(message) {
+            page.statusText = message
         }
     }
 }

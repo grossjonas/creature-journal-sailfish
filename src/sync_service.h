@@ -54,6 +54,7 @@ private:
     void finish();
     void fail(const QString& message);
     QVariantMap creature(const QString& id) const;
+    bool syncWithCreaturedex() const;
 
     JournalBridge* m_journal;
     ApiClient* m_api;

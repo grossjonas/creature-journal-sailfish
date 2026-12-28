@@ -20,6 +20,9 @@ char* cj_journal_update_collections(const char* path, const char* update);
 char* cj_journal_set_favourite(const char* path, const char* id, int favourite, int pending);
 char* cj_journal_set_collections(const char* path, const char* id, const char* update);
 char* cj_journal_join_team(const char* path, const char* card);
+char* cj_journal_export(const char* path);
+char* cj_journal_import(const char* path, const char* backup);
+char* cj_journal_update_settings(const char* path, const char* update);
 void cj_free_string(char* pointer);
 }
 
@@ -41,9 +44,16 @@ public:
     QVariantMap setFavourite(const QString& id, bool favourite, bool pending);
     QVariantMap setCollections(const QString& id, const QVariantList& refs);
     QVariantMap joinTeam(const QVariantMap& card);
+    Q_INVOKABLE QVariantMap updateSettings(const QVariantMap& fields);
+    Q_INVOKABLE QVariantMap exportJournal(const QString& directory);
+    Q_INVOKABLE QVariantMap importJournal(const QString& filePath);
     QVariantMap player() const;
-    QVariantMap settings() const;
+    Q_INVOKABLE QVariantMap settings() const;
     QVariantList collections() const;
+
+signals:
+    void journalChanged();
+    void settingsChanged(const QVariantMap& settings);
 
 private:
     QVariantMap parseResponse(char* response) const;
