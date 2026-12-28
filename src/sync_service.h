@@ -27,8 +27,7 @@ signals:
 private slots:
     void discoveryFinished(const QVariantMap& reply, const QString& playerId, const QString& creatureId);
     void favouriteChanged(const QString& creatureId, const QVariantMap& reply, const QString& playerId);
-    void requestFailed(const QString& operation, const QString& message, int status,
-        const QString& playerId, const QString& creatureId);
+    void requestFailed(const QString& operation, const QVariantMap& error);
     void playerInfoRefreshed(const QVariantMap& player);
     void refreshFailed(const QString& message);
     void eventsLoaded(const QVariantMap& events);

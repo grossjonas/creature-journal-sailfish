@@ -11,7 +11,7 @@ SyncService::SyncService(JournalBridge* journal, ApiClient* api, PlayerService* 
 {
     connect(m_api, &ApiClient::discoveryFinished, this, &SyncService::discoveryFinished);
     connect(m_api, &ApiClient::favouriteChanged, this, &SyncService::favouriteChanged);
-    connect(m_api, &ApiClient::requestFailedFor, this, &SyncService::requestFailed);
+    connect(m_api, &ApiClient::requestFailedDetailed, this, &SyncService::requestFailed);
     connect(m_api, &ApiClient::eventsLoaded, this, &SyncService::eventsLoaded);
     connect(m_player, &PlayerService::playerInfoRefreshed, this, &SyncService::playerInfoRefreshed);
     connect(m_player, &PlayerService::refreshFailed, this, &SyncService::refreshFailed);
@@ -119,7 +119,8 @@ void SyncService::next()
     const QVariantList found = current.value(QStringLiteral("found")).toList();
     for (const QVariant& entry : found) {
         const QVariantMap candidate = entry.toMap();
-        if (candidate.value(QStringLiteral("sync")).toString() == QStringLiteral("pending")) {
+        if (candidate.value(QStringLiteral("sync")).toString() == QStringLiteral("pending")
+            && !candidate.value(QStringLiteral("reporting")).toBool()) {
             discovery = candidate;
             break;
         }
@@ -168,19 +169,23 @@ void SyncService::discoveryFinished(const QVariantMap& reply, const QString& pla
         : (counted ? QStringLiteral("counted") : QStringLiteral("rejected"));
     const QVariantMap saved = m_journal->markDiscovery(
         m_currentId, reply.value(QStringLiteral("event_id")).toString(), status);
-    if (saved.value(QStringLiteral("ok")).toBool() && counted) {
-        ++m_reported;
+    if (saved.value(QStringLiteral("ok")).toBool()) {
         emit creatureChanged(saved.value(QStringLiteral("result")).toMap());
-        if (!alreadyCounted) {
-            const QVariantMap serverCreature = reply.value(QStringLiteral("creature")).toMap();
-            const QVariantList refs = serverCreature.value(QStringLiteral("collections")).toList();
-            if (serverCreature.contains(QStringLiteral("collections"))) {
-                const QVariantMap collectionsSaved = m_journal->setCollections(m_currentId, refs);
-                if (collectionsSaved.value(QStringLiteral("ok")).toBool()) {
-                    emit creatureChanged(collectionsSaved.value(QStringLiteral("result")).toMap());
+        if (counted) {
+            ++m_reported;
+            if (!alreadyCounted) {
+                const QVariantMap serverCreature = reply.value(QStringLiteral("creature")).toMap();
+                const QVariantList refs = serverCreature.value(QStringLiteral("collections")).toList();
+                if (serverCreature.contains(QStringLiteral("collections"))) {
+                    const QVariantMap collectionsSaved = m_journal->setCollections(m_currentId, refs);
+                    if (collectionsSaved.value(QStringLiteral("ok")).toBool()) {
+                        emit creatureChanged(collectionsSaved.value(QStringLiteral("result")).toMap());
+                    }
                 }
+                m_player->noteCollections(refs);
             }
-            m_player->noteCollections(refs);
+        } else {
+            ++m_failed;
         }
     } else {
         ++m_failed;
@@ -302,18 +307,32 @@ void SyncService::favouriteChanged(const QString& creatureId, const QVariantMap&
     }
 }
 
-void SyncService::requestFailed(const QString& operation, const QString& message, int status,
-    const QString& playerId, const QString& creatureId)
+void SyncService::requestFailed(const QString& operation, const QVariantMap& error)
 {
+    const QString serverMessage = error.value(QStringLiteral("server_message")).toString();
+    const QString message = serverMessage.isEmpty()
+        ? error.value(QStringLiteral("message")).toString()
+        : serverMessage;
+    QString displayMessage = message;
+    if (error.value(QStringLiteral("offline")).toBool() && message != QStringLiteral("TIMEOUT")) {
+        displayMessage = QStringLiteral("NO_CONNECTION: ") + message;
+    }
+    const int status = error.value(QStringLiteral("status")).toInt();
+    const QString playerId = error.value(QStringLiteral("player_id")).toString();
+    const QString creatureId = error.value(QStringLiteral("creature_id")).toString();
     if (operation == QStringLiteral("discover") && m_phase == Discoveries && playerId == m_playerId
         && creatureId == m_currentId) {
         if (status == 403 || status == 404) {
-            m_journal->markDiscovery(m_currentId, QString(), QStringLiteral("rejected"));
+            const QVariantMap saved = m_journal->markDiscovery(m_currentId,
+                error.value(QStringLiteral("event_id")).toString(), QStringLiteral("rejected"));
+            if (saved.value(QStringLiteral("ok")).toBool()) {
+                emit creatureChanged(saved.value(QStringLiteral("result")).toMap());
+            }
             ++m_failed;
             ++m_index;
             next();
         } else {
-            fail(message);
+            fail(displayMessage);
         }
         return;
     }
@@ -322,7 +341,7 @@ void SyncService::requestFailed(const QString& operation, const QString& message
         const bool fromSync = m_favouriteRequestFromSync;
         m_favouriteRequestFromSync = false;
         m_currentFavouriteId.clear();
-        emit favouriteSyncFailed(message);
+        emit favouriteSyncFailed(displayMessage);
         if (m_phase == Favourites && fromSync) {
             refreshPlayer();
         }

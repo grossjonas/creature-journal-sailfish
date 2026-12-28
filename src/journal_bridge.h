@@ -6,6 +6,7 @@
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QtGlobal>
 #include <cstddef>
 
 extern "C" {
@@ -29,6 +30,11 @@ char* cj_collection_cache_fetch(const char* path, const char* update);
 char* cj_journal_in_collection(const char* path, const char* slug);
 char* cj_journal_collection_cards(const char* path, const char* slug, const char* update);
 char* cj_journal_note_collection(const char* path, const char* update);
+char* cj_event_cache_list(const char* path);
+char* cj_event_cache_get(const char* path, const char* event_id);
+char* cj_event_cache_event_id_for_find(const char* path, long long timestamp, const char* event_id);
+char* cj_event_cache_fetch(const char* path, const char* update);
+char* cj_event_cache_fill_journal(const char* journal_path, const char* events_path);
 void cj_free_string(char* pointer);
 }
 
@@ -63,6 +69,11 @@ public:
     Q_INVOKABLE QVariantList inCollection(const QString& slug);
     Q_INVOKABLE QVariantList collectionCards(const QString& slug, const QVariantList& downloaded);
     Q_INVOKABLE QVariantMap noteCollection(const QVariantMap& collection);
+    Q_INVOKABLE QVariantList eventCacheEvents() const;
+    Q_INVOKABLE QVariantMap eventCacheGet(const QString& eventId) const;
+    Q_INVOKABLE QString eventIdForFind(qint64 timestamp, const QString& eventId) const;
+    Q_INVOKABLE QVariantMap storeEvents(const QVariantMap& apiResponse);
+    Q_INVOKABLE QVariantMap fillEvents();
 
 signals:
     void journalChanged();
@@ -71,6 +82,7 @@ signals:
 private:
     QVariantMap parseResponse(char* response) const;
     QVariantMap readSection(const QString& section) const;
+    QString eventCachePath() const;
 
     QString m_journalPath;
 };

@@ -77,7 +77,7 @@ PlayerService::PlayerService(JournalBridge* journal, ApiClient* api, QObject* pa
     connect(m_api, &ApiClient::usernameRenamed, this, &PlayerService::usernameRenamed);
     connect(m_api, &ApiClient::journalLinked, this, &PlayerService::journalLinked);
     connect(m_api, &ApiClient::teamDiscoveryFinished, this, &PlayerService::teamDiscoveryFinished);
-    connect(m_api, &ApiClient::requestFailedFor, this, &PlayerService::apiRequestFailed);
+    connect(m_api, &ApiClient::requestFailedDetailed, this, &PlayerService::apiRequestFailed);
     connect(m_journal, &JournalBridge::journalChanged, this, [this]() {
         emit playerChanged(player());
         emit collectionsChanged(m_journal->collections());
@@ -350,7 +350,11 @@ void PlayerService::joinTeam(const QVariantMap& card)
     }
     m_joiningTeam = true;
     m_teamCard = card;
-    m_api->discoverTeam(playerId, key, creatureId, secret);
+    const QString uid = card.value(QStringLiteral("tag_uid")).toString();
+    const int reads = card.contains(QStringLiteral("tag_reads"))
+        ? card.value(QStringLiteral("tag_reads")).toInt()
+        : -1;
+    m_api->discoverTeam(playerId, key, creatureId, secret, uid, reads);
 }
 
 void PlayerService::teamDiscoveryFinished(const QVariantMap& reply, const QString& playerId,
@@ -374,7 +378,10 @@ void PlayerService::teamDiscoveryFinished(const QVariantMap& reply, const QStrin
 
 void PlayerService::joinedTeam(const QVariantMap& card)
 {
-    const QVariantMap saved = m_journal->joinTeam(card);
+    QVariantMap storedCard = card;
+    storedCard.remove(QStringLiteral("tag_uid"));
+    storedCard.remove(QStringLiteral("tag_reads"));
+    const QVariantMap saved = m_journal->joinTeam(storedCard);
     if (!saved.value(QStringLiteral("ok")).toBool()) {
         emit playerError(saved.value(QStringLiteral("error")).toString());
         return;
@@ -397,10 +404,14 @@ bool PlayerService::noteCollections(const QVariantList& refs)
     return true;
 }
 
-void PlayerService::apiRequestFailed(const QString& operation, const QString& message, int status,
-    const QString& playerId, const QString& creatureId)
+void PlayerService::apiRequestFailed(const QString& operation, const QVariantMap& error)
 {
-    Q_UNUSED(status);
+    const QString serverMessage = error.value(QStringLiteral("server_message")).toString();
+    const QString message = serverMessage.isEmpty()
+        ? error.value(QStringLiteral("message")).toString()
+        : serverMessage;
+    const QString playerId = error.value(QStringLiteral("player_id")).toString();
+    const QString creatureId = error.value(QStringLiteral("creature_id")).toString();
     QString currentId;
     QString key;
     const bool haveCredentials = credentials(&currentId, &key);

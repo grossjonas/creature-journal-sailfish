@@ -42,6 +42,25 @@ Page {
         linkShareAction.trigger()
     }
 
+    function eventLabel(eventId) {
+        if (!eventId) {
+            return ""
+        }
+        var event = eventCache.get(eventId)
+        if (!event) {
+            return eventId
+        }
+        if (event.is_fallback) {
+            return ""
+        }
+        return event.label || event.name || event.event_id
+    }
+
+    function foundLabel(discovery) {
+        var label = eventLabel(discovery.event_id)
+        return label.length > 0 ? qsTr("Found: %1").arg(label) : qsTr("Found")
+    }
+
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height
@@ -79,6 +98,28 @@ Page {
                 visible: !page.preview
                 color: creature.note ? Theme.primaryColor : Theme.secondaryColor
                 wrapMode: Text.WordWrap
+            }
+            Repeater {
+                model: creature.found || []
+                delegate: Column {
+                    x: Theme.horizontalPageMargin
+                    width: page.width - 2 * Theme.horizontalPageMargin
+                    spacing: Theme.paddingSmall
+
+                    Label {
+                        width: parent.width
+                        text: page.foundLabel(modelData)
+                        color: Theme.secondaryHighlightColor
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
+                        width: parent.width
+                        text: modelData.timestamp ? Qt.formatDateTime(new Date(modelData.timestamp), "dd.MM.yyyy hh:mm") : ""
+                        visible: text.length > 0
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+                }
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter

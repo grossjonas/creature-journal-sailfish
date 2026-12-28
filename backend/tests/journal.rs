@@ -1,7 +1,7 @@
 mod common;
 
 use common::{card, found_time, old_storage_bytes};
-use creature_journal_core::{Creature, CreatureStorage, DiscoverySyncStatus, JournalStore};
+use creature_journal_core::{Creature, CreatureStorage, DiscoverySyncStatus, Event, JournalStore};
 use serde_json::json;
 use std::fs;
 
@@ -89,6 +89,40 @@ fn storage_loads_old_string_entries_and_skips_invalid_ones() {
     assert_eq!(loaded.name(), "Bill Cyber");
     assert_eq!(loaded.time(), Some(found_time()));
     assert_eq!(loaded.found[0].sync_status, DiscoverySyncStatus::Counted);
+}
+
+#[test]
+fn fill_in_events_names_only_counted_discoveries_without_an_event() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join(JournalStore::FILE_NAME);
+    let mut storage = CreatureStorage::open(&file);
+    let mut creature = Creature::from_bytes(&card()).unwrap();
+    creature.set_time(Some(found_time()));
+    let mut counted = creature.found[0].clone();
+    counted.sync_status = DiscoverySyncStatus::Counted;
+    counted.event_id = None;
+    let mut pending = counted.clone();
+    pending.sync_status = DiscoverySyncStatus::Pending;
+    let mut existing = counted.clone();
+    existing.event_id = Some("OLD1".into());
+    creature.found = vec![counted, pending, existing];
+    storage.add_creature(creature).unwrap();
+    let event = Event::from_json(
+        &json!({
+            "event_id": "39C3",
+            "record_from": "2026-09-15T00:00:00",
+            "record_until": "2026-09-21T23:59:59",
+            "about": {"name": "Test event"}
+        }),
+        false,
+    )
+    .unwrap();
+    assert_eq!(storage.fill_in_events(&[event]).unwrap(), 1);
+    let restored = CreatureStorage::open(&file);
+    let found = &restored.get_creature("D08C").unwrap().found;
+    assert_eq!(found[0].event_id.as_deref(), Some("39C3"));
+    assert_eq!(found[1].event_id, None);
+    assert_eq!(found[2].event_id.as_deref(), Some("OLD1"));
 }
 
 #[test]
