@@ -43,6 +43,7 @@ fn ffi_add_list_and_mark_discovery() {
         assert_eq!(added["ok"], true);
         assert_eq!(added["result"]["creature_id_hex"], "D08C");
         assert_eq!(added["result"]["card_type"], 3);
+        assert_eq!(added["result"]["resolved_type_id"], 3);
         let marked = response(cj_journal_mark_discovery(
             path.as_ptr(),
             id.as_ptr(),
@@ -52,6 +53,33 @@ fn ffi_add_list_and_mark_discovery() {
         assert_eq!(marked["ok"], true);
         assert_eq!(marked["result"]["found"][0]["sync"], "counted");
         assert_eq!(marked["result"]["found"][0]["event_id"], "39C3");
+    }
+}
+
+#[test]
+fn ffi_resolved_type_id_falls_back_for_unknown_cards() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let data = card_bytes("Unknown", 0x09, 0xD08D, 0x01, "hello");
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        assert_eq!(added["result"]["card_type"], 9);
+        assert_eq!(added["result"]["resolved_type_id"], 1);
+        assert_eq!(added["result"]["type"], "Default");
     }
 }
 
