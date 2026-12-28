@@ -1,8 +1,10 @@
 #include <sailfishapp.h>
 
 #include <QGuiApplication>
+#include <QLocale>
 #include <QQuickView>
 #include <QQmlContext>
+#include <QTranslator>
 
 #include "api_client.h"
 #include "collection_cache.h"
@@ -15,6 +17,14 @@
 int main(int argc, char* argv[])
 {
     QGuiApplication* application = SailfishApp::application(argc, argv);
+    QTranslator translator;
+    const QString language = QLocale::system().language() == QLocale::German
+        ? QStringLiteral("de")
+        : QStringLiteral("en");
+    if (translator.load(QStringLiteral("creature-journal-sailfish_") + language + QStringLiteral(".qm"),
+            SailfishApp::pathTo(QStringLiteral("translations")))) {
+        application->installTranslator(&translator);
+    }
     QQuickView* view = SailfishApp::createView();
     JournalBridge journal;
     ApiClient api;

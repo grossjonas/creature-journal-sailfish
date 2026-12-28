@@ -33,6 +33,8 @@ desktop-file-validate creature-journal-sailfish.desktop
 
 %install
 %qmake5_install
+mkdir -p %{buildroot}%{_datadir}/%{name}/translations
+cp translations/*.qm %{buildroot}%{_datadir}/%{name}/translations/
 mkdir -p %{buildroot}%{_datadir}/licenses/%{name}
 cp LICENSE %{buildroot}%{_datadir}/licenses/%{name}/
 mkdir -p %{buildroot}%{_datadir}/applications
@@ -44,5 +46,6 @@ cp creature-journal-sailfish.png %{buildroot}%{_datadir}/icons/hicolor/86x86/app
 %license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/%{name}
 %{_datadir}/%{name}/qml
+%{_datadir}/%{name}/translations
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/86x86/apps/%{name}.png

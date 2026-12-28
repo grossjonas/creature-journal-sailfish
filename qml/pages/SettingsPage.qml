@@ -116,6 +116,11 @@ Page {
                 text: qsTr("Import journal")
                 onClicked: pageStack.push(filePicker)
             }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Show onboarding again")
+                onClicked: pageStack.push(Qt.resolvedUrl("OnboardingPage.qml"))
+            }
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin

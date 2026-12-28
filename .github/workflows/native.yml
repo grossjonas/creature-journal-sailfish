@@ -1,0 +1,51 @@
+name: Native and QML
+
+on:
+  push:
+    branches:
+      - main
+      - 'vibe/**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  qml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Test QML logic and translation catalogs
+        run: node tests/qml_logic_test.js
+
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Qt and build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++ pkg-config qtbase5-dev qtbase5-dev-tools qttools5-dev-tools
+      - name: Compile translations
+        run: |
+          /usr/lib/qt5/bin/lrelease translations/creature-journal-sailfish_de.ts
+          /usr/lib/qt5/bin/lrelease translations/creature-journal-sailfish_en.ts
+      - name: Build Rust core
+        run: cargo build --release --manifest-path backend/Cargo.toml
+      - name: Link C++ smoke test
+        run: |
+          rm -rf /tmp/creature-journal-moc
+          mkdir -p /tmp/creature-journal-moc
+          for header in src/*.h; do
+            /usr/lib/qt5/bin/moc "$header" -o "/tmp/creature-journal-moc/$(basename "$header").cpp"
+          done
+          g++ -std=c++11 -fPIC -Isrc \
+            $(pkg-config --cflags Qt5Core Qt5Network Qt5DBus) \
+            tests/cpp_link_smoke.cpp \
+            src/journal_bridge.cpp src/api_client.cpp src/collection_cache.cpp \
+            src/nfc_scanner.cpp src/player_service.cpp src/sync_service.cpp src/event_cache.cpp \
+            /tmp/creature-journal-moc/*.cpp \
+            backend/target/release/libcreature_journal_core.a \
+            $(pkg-config --libs Qt5Core Qt5Network Qt5DBus) \
+            -ldl -lpthread -lm -lrt -o /tmp/creature-journal-link-smoke
+          /tmp/creature-journal-link-smoke
