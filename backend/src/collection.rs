@@ -80,6 +80,18 @@ impl CollectionEntry {
         object.insert("name".into(), json!(self.name));
         object.insert("creature_type".into(), json!(self.type_name));
         object.insert("sprite_data".into(), json!(self.sprite_base64));
+        object.insert(
+            "type_color".into(),
+            json!(self.creature_type().color.clone()),
+        );
+        object.insert(
+            "text_color".into(),
+            json!(self.creature_type().text_color.clone()),
+        );
+        object.insert(
+            "palette".into(),
+            json!(self.creature_type().palette.clone()),
+        );
         object.insert("position".into(), json!(self.position));
         object.insert("traits".into(), json!(self.traits));
         if let Some(event_id) = &self.event_id_hex {

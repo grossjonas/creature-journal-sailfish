@@ -22,6 +22,8 @@ SOURCES += \
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
 
 OTHER_FILES += qml/creature-journal-sailfish.qml \
+    qml/components/CreatureCard.qml \
+    qml/components/CreatureCard.js \
     qml/pages/JournalPage.qml \
     qml/pages/CreaturePage.qml \
     qml/pages/CollectionsPage.qml \

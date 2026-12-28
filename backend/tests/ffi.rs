@@ -65,6 +65,22 @@ fn ffi_ndef_returns_raw_card_and_creature() {
         assert_eq!(parsed["ok"], true);
         assert!(!parsed["result"]["card"].as_str().unwrap().is_empty());
         assert_eq!(parsed["result"]["creature"]["name"], "Bill Cyber");
+        assert_eq!(parsed["result"]["creature"]["type_color"], "#ffff04");
+        assert_eq!(parsed["result"]["creature"]["text_color"], "#000000");
+        assert_eq!(
+            parsed["result"]["creature"]["palette"]
+                .as_array()
+                .unwrap()
+                .len(),
+            16
+        );
+        assert_eq!(
+            parsed["result"]["creature"]["sprite_data"]
+                .as_str()
+                .unwrap()
+                .len(),
+            964
+        );
     }
 }
 

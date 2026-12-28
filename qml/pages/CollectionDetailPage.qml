@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components" as Components
 
 Page {
     id: page
@@ -185,20 +186,31 @@ Page {
         }
         delegate: BackgroundItem {
             width: list.width
-            height: Theme.itemSizeSmall + Theme.paddingLarge
-            Label {
-                x: Theme.horizontalPageMargin
-                y: Theme.paddingLarge
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                text: modelData.name + " · " + modelData.creature_type
-                color: page.isFound(modelData) ? Theme.primaryColor : Theme.secondaryColor
-                wrapMode: Text.WordWrap
+            height: card.height + statusLabel.height + Theme.paddingLarge * 3
+
+            Components.CreatureCard {
+                id: card
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: Theme.paddingLarge
+                pixelSize: 3
+                spriteData: modelData.sprite_data || ""
+                typeName: modelData.creature_type || "Default"
+                creatureName: modelData.name || modelData.creature_id
+                traits: modelData.traits || []
+                cardId: modelData.event_id
+                    ? modelData.event_id + "-" + modelData.creature_id
+                    : ""
+                typeColor: modelData.type_color || "#d86830"
+                textColor: modelData.text_color || "#ffffff"
+                palette: modelData.palette || []
+                blurred: !page.isFound(modelData)
             }
             Label {
-                x: Theme.horizontalPageMargin
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.paddingLarge
-                width: parent.width - 2 * Theme.horizontalPageMargin
+                id: statusLabel
+                anchors.top: card.bottom
+                anchors.topMargin: Theme.paddingSmall
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: page.isFound(modelData) ? qsTr("Found") : qsTr("Not discovered yet")
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall

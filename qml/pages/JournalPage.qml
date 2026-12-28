@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components" as Components
 
 Page {
     id: page
@@ -49,26 +50,22 @@ Page {
         delegate: BackgroundItem {
             id: delegate
             width: list.width
-            height: column.height + Theme.paddingLarge * 2
+            height: card.height + Theme.paddingLarge * 2
 
-            Column {
-                id: column
-                x: Theme.horizontalPageMargin
-                y: Theme.paddingLarge
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                spacing: Theme.paddingSmall
-
-                Label {
-                    text: modelData.name + " (" + modelData.creature_id_hex + ")"
-                    color: delegate.highlighted ? Theme.highlightColor : Theme.primaryColor
-                    font.pixelSize: Theme.fontSizeLarge
-                }
-                Label {
-                    text: modelData.type + " · " + modelData.secret
-                    color: Theme.secondaryColor
-                    font.pixelSize: Theme.fontSizeSmall
-                    truncateMode: TruncateMode.Fade
-                }
+            Components.CreatureCard {
+                id: card
+                anchors.centerIn: parent
+                pixelSize: 3
+                spriteData: modelData.sprite_data || ""
+                typeName: modelData.type || "Default"
+                creatureName: modelData.name || modelData.creature_id_hex
+                traits: [modelData.trait1 || "", modelData.trait2 || "", modelData.trait3 || ""]
+                cardId: modelData.verified
+                    ? (modelData.event_id_hex || "") + "-" + modelData.creature_id_hex
+                    : ""
+                typeColor: modelData.type_color || "#d86830"
+                textColor: modelData.text_color || "#ffffff"
+                palette: modelData.palette || []
             }
             onClicked: pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: modelData })
         }
