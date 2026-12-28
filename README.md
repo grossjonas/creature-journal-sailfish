@@ -3,8 +3,8 @@
 Native Sailfish OS port of [Creature Journal](https://codeberg.org/Mysteryhack/creature-journal), targeting the Jolla Phone (2026) with Sailfish OS 5 on aarch64.
 
 ## Status
+Rust core for card parsing, creature models, collections, journal storage, event caching and ALTCHA solving, plus QML journal/collection/player pages, an API client, player registration, NFC scanning through `ndef-read`, and discovery synchronization. A Sailfish SDK build and on-device testing are still required.
 
-Rust core for card parsing, creature models, collections, journal storage and ALTCHA solving, plus QML journal/collection/player pages, an API client, player registration, NFC scanning through `ndef-read`, and discovery synchronization. A Sailfish SDK build and on-device testing are still required.
 
 ## Build
 

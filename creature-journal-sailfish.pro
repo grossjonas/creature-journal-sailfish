@@ -1,7 +1,7 @@
 TARGET = creature-journal-sailfish
 
 CONFIG += sailfishapp c++11
-QT += network
+QT += network dbus
 
 RUST_TARGET = aarch64-unknown-linux-gnu
 RUST_MANIFEST = $$PWD/backend/Cargo.toml
@@ -15,13 +15,15 @@ SOURCES += \
     src/journal_bridge.cpp \
     src/api_client.cpp \
     src/collection_cache.cpp \
+    src/event_cache.cpp \
     src/nfc_scanner.cpp \
     src/player_service.cpp \
     src/sync_service.cpp
 
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
 
-OTHER_FILES += qml/creature-journal-sailfish.qml \
+OTHER_FILES += assets/events.json \
+    qml/creature-journal-sailfish.qml \
     qml/components/CreatureCard.qml \
     qml/components/CreatureCard.js \
     qml/pages/JournalPage.qml \

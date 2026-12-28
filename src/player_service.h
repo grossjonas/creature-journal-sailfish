@@ -44,8 +44,7 @@ private slots:
     void usernameRenamed(const QString& username, const QString& playerId);
     void journalLinked(const QVariantMap& reply, const QString& playerId);
     void teamDiscoveryFinished(const QVariantMap& reply, const QString& playerId, const QString& creatureId);
-    void apiRequestFailed(const QString& operation, const QString& message, int status,
-        const QString& playerId, const QString& creatureId);
+    void apiRequestFailed(const QString& operation, const QVariantMap& error);
 
 private:
     QVariantMap publicPlayer(QVariantMap player) const;

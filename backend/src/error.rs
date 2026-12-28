@@ -14,6 +14,8 @@ pub enum CoreError {
     InvalidBackup(String),
     #[error("unsupported journal backup version: {0}")]
     UnsupportedBackupVersion(i64),
+    #[error("invalid event response: {0}")]
+    InvalidEvent(String),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }

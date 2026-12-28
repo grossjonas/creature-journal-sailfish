@@ -1,6 +1,7 @@
 use crate::collection::{CollectionEntry, CollectionRef, CreatureCollection};
 use crate::creature::Creature;
 use crate::error::CoreError;
+use crate::event::Event;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -240,6 +241,16 @@ impl CreatureStorage {
         self.save_changes()
     }
 
+    pub fn set_note(&mut self, id: &str, note: &str) -> Result<Creature, CoreError> {
+        let creature = self
+            .get_creature_mut(id)
+            .ok_or_else(|| CoreError::InvalidCard("creature not found".into()))?;
+        creature.note = note.trim().to_owned();
+        let creature = creature.clone();
+        self.add_creature(creature.clone())?;
+        Ok(creature)
+    }
+
     pub fn note_collection(&mut self, cards: &CreatureCollection) -> Result<usize, CoreError> {
         let slug = cards.slug.to_lowercase();
         let mut updated = 0;
@@ -262,6 +273,25 @@ impl CreatureStorage {
             self.save_changes()?;
         }
         Ok(updated)
+    }
+
+    pub fn fill_in_events(&mut self, events: &[Event]) -> Result<usize, CoreError> {
+        let mut named = 0;
+        for creature in self.creatures.values_mut() {
+            for discovery in &mut creature.found {
+                if discovery.event_id.is_some() || !discovery.is_counted() {
+                    continue;
+                }
+                if let Some(event) = events.iter().find(|event| event.covers(discovery.time)) {
+                    discovery.set_event_id(Some(&event.id));
+                    named += 1;
+                }
+            }
+        }
+        if named > 0 {
+            self.save_changes()?;
+        }
+        Ok(named)
     }
 
     pub fn join_team(&mut self, mut creature: Creature) -> Result<Creature, CoreError> {

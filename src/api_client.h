@@ -47,6 +47,7 @@ signals:
     void requestFailed(const QString& message);
     void requestFailedFor(const QString& operation, const QString& message, int status,
         const QString& playerId, const QString& creatureId);
+    void requestFailedDetailed(const QString& operation, const QVariantMap& error);
 
 private:
     void send(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body,
@@ -60,6 +61,8 @@ private:
     void failMessage(const QString& operation, const QString& message, int status,
         const QString& playerId = QString(), const QString& creatureId = QString());
     QString errorMessage(const QByteArray& data, const QString& fallback) const;
+    QVariantMap errorDetails(const QString& message, const QByteArray& data, int status,
+        const QString& playerId, const QString& creatureId) const;
 
     QNetworkAccessManager* m_network;
 };

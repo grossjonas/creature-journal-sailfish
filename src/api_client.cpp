@@ -3,6 +3,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkRequest>
+#include <QTimer>
+#include <memory>
 
 namespace {
 QString encoded(const QString& value)
@@ -18,6 +20,11 @@ QUrl apiUrl(const QString& path)
 int statusOf(QNetworkReply* reply)
 {
     return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+}
+
+QByteArray replyData(QNetworkReply* reply)
+{
+    return reply->isReadable() ? reply->readAll() : QByteArray();
 }
 }
 
@@ -50,10 +57,28 @@ void ApiClient::send(QNetworkAccessManager::Operation operation, const QUrl& url
     default:
         return;
     }
-    connect(reply, &QNetworkReply::finished, this, [this, reply, handler]() {
+    QTimer* timeout = new QTimer(reply);
+    timeout->setSingleShot(true);
+    timeout->setInterval(10000);
+    connect(timeout, &QTimer::timeout, reply, [reply]() {
+        reply->setProperty("cj_timed_out", true);
+        reply->abort();
+    });
+    const auto completed = std::make_shared<bool>(false);
+    const auto complete = [reply, handler, timeout, completed]() {
+        if (*completed) {
+            return;
+        }
+        *completed = true;
+        timeout->stop();
         handler(reply);
         reply->deleteLater();
-    });
+    };
+    connect(reply, &QNetworkReply::finished, this, [complete]() { complete(); });
+    timeout->start();
+    if (reply->isFinished()) {
+        complete();
+    }
 }
 
 QString ApiClient::errorMessage(const QByteArray& data, const QString& fallback) const
@@ -75,18 +100,49 @@ QString ApiClient::errorMessage(const QByteArray& data, const QString& fallback)
     return fallback;
 }
 
+QVariantMap ApiClient::errorDetails(const QString& message, const QByteArray& data, int status,
+    const QString& playerId, const QString& creatureId) const
+{
+    QVariantMap details;
+    details.insert(QStringLiteral("message"), message);
+    details.insert(QStringLiteral("status"), status);
+    details.insert(QStringLiteral("player_id"), playerId);
+    details.insert(QStringLiteral("creature_id"), creatureId);
+    details.insert(QStringLiteral("offline"), status == 0);
+    const QJsonDocument document = QJsonDocument::fromJson(data);
+    if (document.isObject()) {
+        const QJsonObject object = document.object();
+        if (object.value(QStringLiteral("error")).isString()) {
+            details.insert(QStringLiteral("error"), object.value(QStringLiteral("error")).toString());
+        }
+        if (object.value(QStringLiteral("message")).isString()) {
+            details.insert(QStringLiteral("server_message"), object.value(QStringLiteral("message")).toString());
+        }
+        if (object.value(QStringLiteral("event_id")).isString()) {
+            details.insert(QStringLiteral("event_id"), object.value(QStringLiteral("event_id")).toString());
+        }
+    }
+    return details;
+}
+
 void ApiClient::failWithData(const QString& operation, const QByteArray& data, const QString& fallback,
     int status, const QString& playerId, const QString& creatureId)
 {
     const QString message = errorMessage(data, fallback);
     emit requestFailed(message);
     emit requestFailedFor(operation, message, status, playerId, creatureId);
+    emit requestFailedDetailed(operation,
+        errorDetails(message, data, status, playerId, creatureId));
 }
 
 void ApiClient::fail(QNetworkReply* reply, const QString& operation, const QString& playerId,
     const QString& creatureId)
 {
-    failWithData(operation, reply->readAll(), reply->errorString(), statusOf(reply), playerId, creatureId);
+    const bool timedOut = reply->property("cj_timed_out").toBool();
+    const QString fallback = timedOut ? QStringLiteral("TIMEOUT") : reply->errorString();
+    const QByteArray data = timedOut ? QByteArray() : replyData(reply);
+    const int status = timedOut ? 0 : statusOf(reply);
+    failWithData(operation, data, fallback, status, playerId, creatureId);
 }
 
 void ApiClient::failMessage(const QString& operation, const QString& message, int status,
@@ -94,6 +150,8 @@ void ApiClient::failMessage(const QString& operation, const QString& message, in
 {
     emit requestFailed(message);
     emit requestFailedFor(operation, message, status, playerId, creatureId);
+    emit requestFailedDetailed(operation,
+        errorDetails(message, QByteArray(), status, playerId, creatureId));
 }
 
 void ApiClient::getCollection(const QString& slug)
@@ -104,7 +162,7 @@ void ApiClient::getCollection(const QString& slug)
                 fail(reply, QStringLiteral("getCollection"));
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject()) {
                 failMessage(QStringLiteral("getCollection"), QStringLiteral("Invalid collection response"),
                     statusOf(reply));
@@ -124,7 +182,7 @@ void ApiClient::getChallenge()
                 fail(reply, QStringLiteral("getChallenge"));
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject()) {
                 failMessage(QStringLiteral("getChallenge"), QStringLiteral("Invalid challenge response"),
                     statusOf(reply));
@@ -144,7 +202,7 @@ void ApiClient::newPlayer(const QString& altcha)
                 fail(reply, QStringLiteral("newPlayer"));
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject()) {
                 failMessage(QStringLiteral("newPlayer"), QStringLiteral("Invalid registration response"),
                     statusOf(reply));
@@ -163,7 +221,7 @@ void ApiClient::getPlayer(const QString& playerId, const QString& key)
                 fail(reply, QStringLiteral("getPlayer"), playerId);
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject()) {
                 failMessage(QStringLiteral("getPlayer"), QStringLiteral("Invalid player response"),
                     statusOf(reply), playerId);
@@ -184,7 +242,7 @@ void ApiClient::rename(const QString& playerId, const QString& key, const QStrin
                 fail(reply, QStringLiteral("rename"), playerId);
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject() || !document.object().value(QStringLiteral("username")).isString()) {
                 failMessage(QStringLiteral("rename"), QStringLiteral("Invalid rename response"),
                     statusOf(reply), playerId);
@@ -201,7 +259,7 @@ void ApiClient::linkJournal(const QString& playerId, const QString& key, const Q
     const QString path = QStringLiteral("/player/") + encoded(playerId) + QStringLiteral("/linkJournal");
     send(QNetworkAccessManager::PostOperation, apiUrl(path),
         QJsonDocument(body).toJson(QJsonDocument::Compact), key, [this, playerId](QNetworkReply* reply) {
-            const QByteArray data = reply->readAll();
+            const QByteArray data = replyData(reply);
             const QJsonDocument document = QJsonDocument::fromJson(data);
             const QVariantMap result = document.isObject() ? document.object().toVariantMap() : QVariantMap();
             const QString error = result.value(QStringLiteral("error")).toString();
@@ -235,7 +293,7 @@ void ApiClient::setFavourite(const QString& playerId, const QString& key, const 
     send(QNetworkAccessManager::PutOperation, apiUrl(path),
         QJsonDocument(body).toJson(QJsonDocument::Compact), key,
         [this, playerId, creatureId](QNetworkReply* reply) {
-            const QByteArray data = reply->readAll();
+            const QByteArray data = replyData(reply);
             if (reply->error() != QNetworkReply::NoError) {
                 failWithData(QStringLiteral("setFavourite"), data, reply->errorString(), statusOf(reply),
                     playerId, creatureId);
@@ -259,7 +317,7 @@ void ApiClient::getEvents()
                 fail(reply, QStringLiteral("getEvents"));
                 return;
             }
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
+            const QJsonDocument document = QJsonDocument::fromJson(replyData(reply));
             if (!document.isObject()) {
                 failMessage(QStringLiteral("getEvents"), QStringLiteral("Invalid events response"),
                     statusOf(reply));
@@ -278,7 +336,7 @@ void ApiClient::getCardPng(const QString& creatureId)
                 fail(reply, QStringLiteral("getCardPng"), QString(), creatureId);
                 return;
             }
-            emit cardPngReady(creatureId, reply->readAll());
+            emit cardPngReady(creatureId, replyData(reply));
         });
 }
 
@@ -314,11 +372,16 @@ void ApiClient::discoverRequest(const QString& playerId, const QString& key, con
     send(QNetworkAccessManager::PostOperation, apiUrl(path),
         QJsonDocument(body).toJson(QJsonDocument::Compact), key,
         [this, team, operation, playerId, creatureId](QNetworkReply* reply) {
-            const QByteArray data = reply->readAll();
+            const QByteArray data = replyData(reply);
             const QJsonDocument document = QJsonDocument::fromJson(data);
             QVariantMap result = document.isObject() ? document.object().toVariantMap() : QVariantMap();
             const int status = statusOf(reply);
             if (status == 409) {
+                if (!document.isObject()) {
+                    failMessage(operation, QStringLiteral("Invalid discovery response"), status,
+                        playerId, creatureId);
+                    return;
+                }
                 result.insert(QStringLiteral("alreadyCounted"), true);
                 if (team) {
                     emit teamDiscoveryFinished(result, playerId, creatureId);

@@ -2,8 +2,10 @@ mod common;
 
 use common::{card, card_bytes};
 use creature_journal_core::ffi::{
-    cj_card_from_ndef, cj_free_string, cj_journal_add_card, cj_journal_join_team,
-    cj_journal_mark_discovery, cj_journal_set_collections, cj_journal_set_favourite,
+    cj_card_from_ndef, cj_event_cache_event_id_for_find, cj_event_cache_fetch,
+    cj_event_cache_fill_journal, cj_event_cache_get, cj_event_cache_list, cj_free_string,
+    cj_journal_add_card, cj_journal_join_team, cj_journal_mark_discovery,
+    cj_journal_set_collections, cj_journal_set_favourite, cj_journal_set_note,
     cj_journal_update_collections,
 };
 use serde_json::{json, Value};
@@ -40,6 +42,7 @@ fn ffi_add_list_and_mark_discovery() {
         ));
         assert_eq!(added["ok"], true);
         assert_eq!(added["result"]["creature_id_hex"], "D08C");
+        assert_eq!(added["result"]["card_type"], 3);
         let marked = response(cj_journal_mark_discovery(
             path.as_ptr(),
             id.as_ptr(),
@@ -50,6 +53,39 @@ fn ffi_add_list_and_mark_discovery() {
         assert_eq!(marked["result"]["found"][0]["sync"], "counted");
         assert_eq!(marked["result"]["found"][0]["event_id"], "39C3");
     }
+}
+
+#[test]
+fn ffi_add_card_preserves_tag_uid_and_zero_read_counter() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let uid = CString::new("04a1b2c3").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            uid.as_ptr(),
+            0,
+        ));
+        assert_eq!(added["ok"], true);
+        assert_eq!(added["result"]["found"][0]["uid"], "04a1b2c3");
+        assert_eq!(added["result"]["found"][0]["reads"], 0);
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["creatures"]["D08C"]["found"][0]["uid"], "04a1b2c3");
+    assert_eq!(saved["creatures"]["D08C"]["found"][0]["reads"], 0);
 }
 
 #[test]
@@ -180,6 +216,60 @@ fn ffi_favourite_updates_are_persisted() {
 }
 
 #[test]
+fn ffi_note_updates_are_trimmed_and_persisted() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let note = CString::new("  First line\nSecond line  ").unwrap();
+    let cleared = CString::new("   ").unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let updated = response(cj_journal_set_note(
+            path.as_ptr(),
+            id.as_ptr(),
+            note.as_ptr(),
+        ));
+        assert_eq!(updated["ok"], true);
+        assert_eq!(updated["result"]["note"], "First line\nSecond line");
+        let saved: Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            saved["creatures"]["D08C"]["note"],
+            "First line\nSecond line"
+        );
+        let cleared_response = response(cj_journal_set_note(
+            path.as_ptr(),
+            id.as_ptr(),
+            cleared.as_ptr(),
+        ));
+        assert_eq!(cleared_response["ok"], true);
+        assert!(cleared_response["result"].get("note").is_none());
+        let saved_after_clear: Value = serde_json::from_str(
+            &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(saved_after_clear["creatures"]["D08C"].get("note").is_none());
+    }
+}
+
+#[test]
 fn ffi_sets_creature_collections() {
     let directory = tempfile::tempdir().unwrap();
     let path = CString::new(
@@ -275,6 +365,97 @@ fn ffi_merged_discovery_folds_duplicate_find() {
         assert_eq!(found[0]["sync"], "counted");
         assert_eq!(found[0]["event_id"], "39C3");
     }
+}
+
+#[test]
+fn ffi_event_cache_loads_events_and_fills_counted_finds() {
+    let directory = tempfile::tempdir().unwrap();
+    let journal_path = CString::new(
+        directory
+            .path()
+            .join("journal.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let events_path = CString::new(
+        directory
+            .path()
+            .join("events.json")
+            .to_string_lossy()
+            .into_owned(),
+    )
+    .unwrap();
+    let id = CString::new("D08C").unwrap();
+    let counted = CString::new("counted").unwrap();
+    let reply = CString::new(
+        json!({
+            "events": [{
+                "event_id": "39C3",
+                "record_from": "2020-01-01T00:00:00",
+                "record_until": "2099-12-31T23:59:59",
+                "about": {"name": "Test event"}
+            }],
+            "fallback_event": {"event_id": "E15E", "name": "Outside an event"}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let data = card();
+    unsafe {
+        let added = response(cj_journal_add_card(
+            journal_path.as_ptr(),
+            data.as_ptr(),
+            data.len(),
+            std::ptr::null(),
+            -1,
+        ));
+        assert_eq!(added["ok"], true);
+        let marked = response(cj_journal_mark_discovery(
+            journal_path.as_ptr(),
+            id.as_ptr(),
+            std::ptr::null(),
+            counted.as_ptr(),
+        ));
+        assert_eq!(marked["ok"], true);
+        assert!(marked["result"]["found"][0].get("event_id").is_none());
+        let stored = response(cj_event_cache_fetch(events_path.as_ptr(), reply.as_ptr()));
+        assert_eq!(stored["ok"], true);
+        let list = response(cj_event_cache_list(events_path.as_ptr()));
+        assert_eq!(list["ok"], true);
+        assert!(list["result"].as_array().unwrap().len() >= 2);
+        let event_id = CString::new("39c3").unwrap();
+        let event = response(cj_event_cache_get(events_path.as_ptr(), event_id.as_ptr()));
+        assert_eq!(event["result"]["event_id"], "39C3");
+        assert_eq!(event["result"]["label"], "Test event");
+        let timestamp = response(cj_event_cache_event_id_for_find(
+            events_path.as_ptr(),
+            1789652819000,
+            std::ptr::null(),
+        ));
+        assert_eq!(timestamp["result"], "39C3");
+        let fallback = response(cj_event_cache_event_id_for_find(
+            events_path.as_ptr(),
+            0,
+            std::ptr::null(),
+        ));
+        assert_eq!(fallback["result"], "E15E");
+        let filled = response(cj_event_cache_fill_journal(
+            journal_path.as_ptr(),
+            events_path.as_ptr(),
+        ));
+        assert_eq!(filled["result"]["named"], 1);
+        let filled_again = response(cj_event_cache_fill_journal(
+            journal_path.as_ptr(),
+            events_path.as_ptr(),
+        ));
+        assert_eq!(filled_again["result"]["named"], 0);
+    }
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(directory.path().join("journal.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["creatures"]["D08C"]["found"][0]["event_id"], "39C3");
 }
 
 #[test]
