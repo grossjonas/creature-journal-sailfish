@@ -77,7 +77,7 @@ PlayerService::PlayerService(JournalBridge* journal, ApiClient* api, QObject* pa
     connect(m_api, &ApiClient::usernameRenamed, this, &PlayerService::usernameRenamed);
     connect(m_api, &ApiClient::journalLinked, this, &PlayerService::journalLinked);
     connect(m_api, &ApiClient::teamDiscoveryFinished, this, &PlayerService::teamDiscoveryFinished);
-    connect(m_api, &ApiClient::requestFailedFor, this, &PlayerService::apiRequestFailed);
+    connect(m_api, &ApiClient::requestFailedDetailed, this, &PlayerService::apiRequestFailed);
     connect(m_journal, &JournalBridge::journalChanged, this, [this]() {
         emit playerChanged(player());
         emit collectionsChanged(m_journal->collections());
@@ -404,10 +404,14 @@ bool PlayerService::noteCollections(const QVariantList& refs)
     return true;
 }
 
-void PlayerService::apiRequestFailed(const QString& operation, const QString& message, int status,
-    const QString& playerId, const QString& creatureId)
+void PlayerService::apiRequestFailed(const QString& operation, const QVariantMap& error)
 {
-    Q_UNUSED(status);
+    const QString serverMessage = error.value(QStringLiteral("server_message")).toString();
+    const QString message = serverMessage.isEmpty()
+        ? error.value(QStringLiteral("message")).toString()
+        : serverMessage;
+    const QString playerId = error.value(QStringLiteral("player_id")).toString();
+    const QString creatureId = error.value(QStringLiteral("creature_id")).toString();
     QString currentId;
     QString key;
     const bool haveCredentials = credentials(&currentId, &key);
