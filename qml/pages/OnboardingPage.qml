@@ -13,7 +13,7 @@ Page {
         if (response.ok) {
             pageStack.pop()
         } else {
-            statusText = response.error || qsTr("Could not save setting")
+            statusText = qsTranslate("Errors", response.error) || qsTr("Could not save setting")
         }
     }
 
@@ -48,7 +48,7 @@ Page {
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Learn more at creaturecards.de")
-                onClicked: Qt.openUrlExternally("https://creaturecards.de")
+                onClicked: Qt.openUrlExternally("https://creaturecards.de/about")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -7,6 +7,7 @@ Page {
     allowedOrientations: Orientation.All
     property string slug: ""
     property var collectionRef: ({})
+    property bool collectionMissing: false
     property var cached: ({})
     property var entries: []
     property var own: ({})
@@ -18,9 +19,11 @@ Page {
     function reload() {
         var refs = journalBridge.collections()
         collectionRef = ({})
+        collectionMissing = true
         for (var i = 0; i < refs.length; ++i) {
             if (refs[i].slug.toLowerCase() === slug.toLowerCase()) {
                 collectionRef = refs[i]
+                collectionMissing = false
                 break
             }
         }
@@ -47,6 +50,13 @@ Page {
         return latest
     }
 
+    function typeSortValue(entry) {
+        if (entry.type_id !== undefined && entry.type_id !== null) {
+            return Number(entry.type_id)
+        }
+        return String(entry.creature_type || "").toLowerCase()
+    }
+
     function sortEntries(list) {
         if (sortCriteria === "collection") {
             return list
@@ -63,9 +73,15 @@ Page {
                 var bName = (b.name || "").toLowerCase()
                 result = aName < bName ? -1 : (aName > bName ? 1 : 0)
             } else if (sortCriteria === "type") {
-                var aType = a.creature_type || ""
-                var bType = b.creature_type || ""
-                result = aType < bType ? -1 : (aType > bType ? 1 : 0)
+                var aType = typeSortValue(a)
+                var bType = typeSortValue(b)
+                if (typeof aType === "number" && typeof bType === "number") {
+                    result = aType - bType
+                } else {
+                    aType = String(aType)
+                    bType = String(bType)
+                    result = aType < bType ? -1 : (aType > bType ? 1 : 0)
+                }
             } else if (sortCriteria === "event") {
                 var aEvent = a.event_id || ""
                 var bEvent = b.event_id || ""
@@ -109,7 +125,7 @@ Page {
 
     Component.onCompleted: {
         reload()
-        if (collectionCache.get(slug).entries === undefined) {
+        if (!page.collectionMissing && collectionCache.get(slug).entries === undefined) {
             download()
         }
     }
@@ -125,6 +141,14 @@ Page {
 
             PageHeader {
                 title: page.collectionRef.name || page.slug
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: page.width - 2 * Theme.horizontalPageMargin
+                text: qsTr("Collection not found")
+                visible: page.collectionMissing
+                color: Theme.secondaryHighlightColor
+                wrapMode: Text.WordWrap
             }
             Label {
                 x: Theme.horizontalPageMargin
@@ -145,7 +169,7 @@ Page {
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Update collection")
-                enabled: !page.downloading
+                enabled: !page.downloading && !page.collectionMissing
                 onClicked: page.download()
             }
             ComboBox {
@@ -184,13 +208,14 @@ Page {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 text: qsTr("No cards in this collection")
-                visible: page.entries.length === 0 && !page.downloading
+                visible: page.entries.length === 0 && !page.downloading && !page.collectionMissing
                 color: Theme.secondaryColor
                 wrapMode: Text.WordWrap
             }
         }
         Components.CardFlow {
             id: cardFlow
+            visible: !page.collectionMissing
             y: headerColumn.height + Theme.paddingLarge
             entries: page.entries
             cardSize: page.settings.card_size || 2
@@ -221,7 +246,7 @@ Page {
         onFetchFailed: function(slug, message) {
             if (slug.toLowerCase() === page.slug.toLowerCase()) {
                 page.downloading = false
-                page.statusText = message
+                page.statusText = qsTranslate("Errors", message)
             }
         }
         onCollectionChanged: function(slug, collection) {

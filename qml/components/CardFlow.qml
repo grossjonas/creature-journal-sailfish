@@ -63,6 +63,7 @@ Flow {
                 pixelSize: flow.grid.pixelSize
                 spriteData: modelData.sprite_data || ""
                 typeName: flow.typeName(modelData)
+                typeIcon: modelData.type_icon || "file-neutral"
                 creatureName: flow.name(modelData)
                 traits: flow.traits(modelData)
                 cardId: flow.cardId(modelData)

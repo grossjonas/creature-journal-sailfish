@@ -2,7 +2,7 @@ mod common;
 
 use common::{card, card_bytes};
 use creature_journal_core::ffi::{
-    cj_card_from_ndef, cj_event_cache_event_id_for_find, cj_event_cache_fetch,
+    cj_card_from_ndef, cj_creature_detail, cj_event_cache_event_id_for_find, cj_event_cache_fetch,
     cj_event_cache_fill_journal, cj_event_cache_get, cj_event_cache_list, cj_free_string,
     cj_journal_add_card, cj_journal_join_team, cj_journal_mark_discovery,
     cj_journal_set_collections, cj_journal_set_favourite, cj_journal_set_note,
@@ -130,6 +130,7 @@ fn ffi_ndef_returns_raw_card_and_creature() {
         assert!(!parsed["result"]["card"].as_str().unwrap().is_empty());
         assert_eq!(parsed["result"]["creature"]["name"], "Bill Cyber");
         assert_eq!(parsed["result"]["creature"]["type_color"], "#ffff04");
+        assert_eq!(parsed["result"]["creature"]["type_icon"], "bolt");
         assert_eq!(parsed["result"]["creature"]["text_color"], "#000000");
         assert_eq!(
             parsed["result"]["creature"]["palette"]
@@ -519,6 +520,16 @@ fn ffi_join_team_removes_pending_and_allows_missing_entry() {
         assert!(saved["creatures"].get("D08C").is_none());
         assert_eq!(saved["player"]["team_id"], "D08C");
         assert_eq!(saved["player"]["team_name"], "Bill Cyber");
+        assert!(saved["player"]["team_card"].get("name").is_none());
+        let team_card = CString::new(saved["player"]["team_card"].to_string()).unwrap();
+        let details = response(cj_creature_detail(team_card.as_ptr()));
+        assert_eq!(details["ok"], true);
+        assert_eq!(details["result"]["name"], "Bill Cyber");
+        assert_eq!(details["result"]["type_icon"], "bolt");
+        assert!(!details["result"]["sprite_data"]
+            .as_str()
+            .unwrap()
+            .is_empty());
         assert_eq!(
             saved["player"]["team_card"]["found"]
                 .as_array()

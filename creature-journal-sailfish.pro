@@ -39,6 +39,8 @@ OTHER_FILES += assets/events.json \
     qml/components/CardFlow.qml \
     qml/components/SpritePreview.qml \
     qml/components/CardSizeButton.qml \
+    qml/components/AppTabBar.qml \
+    qml/components/Navigation.js \
     qml/pages/JournalPage.qml \
     qml/pages/OnboardingPage.qml \
     qml/pages/CreaturePage.qml \

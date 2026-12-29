@@ -14,34 +14,7 @@ use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 
 fn creature_json(creature: &Creature) -> Value {
-    let mut value = creature.to_json();
-    let object = value.as_object_mut().expect("creature JSON is an object");
-    object.insert("creature_id_hex".into(), json!(creature.creature_id_hex()));
-    object.insert("event_id_hex".into(), json!(creature.event_id_hex()));
-    object.insert("card_type".into(), json!(creature.card_type));
-    object.insert("resolved_type_id".into(), json!(creature.card_type().id));
-    object.insert("name".into(), json!(creature.name()));
-    object.insert("trait1".into(), json!(creature.trait1()));
-    object.insert("trait2".into(), json!(creature.trait2()));
-    object.insert("trait3".into(), json!(creature.trait3()));
-    object.insert("secret".into(), json!(creature.secret_str()));
-    object.insert("type".into(), json!(creature.card_type().name));
-    object.insert("sprite_data".into(), json!(BASE64.encode(&creature.sprite)));
-    object.insert(
-        "type_color".into(),
-        json!(creature.card_type().color.clone()),
-    );
-    object.insert(
-        "text_color".into(),
-        json!(creature.card_type().text_color.clone()),
-    );
-    object.insert(
-        "palette".into(),
-        json!(creature.card_type().palette.clone()),
-    );
-    object.insert("is_team_card".into(), json!(creature.is_team_card()));
-    object.insert("is_valid".into(), json!(creature.is_valid()));
-    value
+    creature.to_detail_json()
 }
 
 fn collection_cache_json(cache: &CollectionCache) -> Value {
@@ -221,6 +194,17 @@ pub unsafe extern "C" fn cj_card_from_ndef(data: *const u8, length: usize) -> *m
         let card = BASE64.encode(creature.to_bytes());
         creature.verified = creature.check_event_sig();
         Ok(json!({"card": card, "creature": creature_json(&creature)}))
+    })();
+    respond(result)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn cj_creature_detail(card: *const c_char) -> *mut c_char {
+    let result = (|| {
+        let card = unsafe { text(card) }?;
+        let value: Value = serde_json::from_str(&card)?;
+        let creature = Creature::from_json(&value)?;
+        Ok(creature.to_detail_json())
     })();
     respond(result)
 }

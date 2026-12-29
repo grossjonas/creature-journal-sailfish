@@ -88,6 +88,8 @@ fn collection_entry_json_contains_rendering_data() {
         .unwrap();
     let value = entry.to_json();
     assert_eq!(value["type_color"], "#ffff04");
+    assert_eq!(value["type_icon"], "bolt");
+    assert_eq!(value["type_id"], 3);
     assert_eq!(value["text_color"], "#000000");
     assert_eq!(value["palette"].as_array().unwrap().len(), 16);
     assert_eq!(value["sprite_data"], "MzMz");

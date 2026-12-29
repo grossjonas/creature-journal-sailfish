@@ -136,6 +136,12 @@ QVariantMap JournalBridge::cardFromNdef(const QByteArray& data)
         static_cast<size_t>(data.size())));
 }
 
+QVariantMap JournalBridge::creatureDetails(const QVariantMap& card) const
+{
+    const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(card)).toJson(QJsonDocument::Compact);
+    return parseResponse(cj_creature_detail(json.constData()));
+}
+
 QVariantMap JournalBridge::markDiscovery(const QString& id, const QString& eventId, const QString& status)
 {
     const QByteArray path = QFile::encodeName(m_journalPath);

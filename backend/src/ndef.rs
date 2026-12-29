@@ -46,5 +46,9 @@ pub fn creature_from_ndef(data: &[u8]) -> Result<Creature, CoreError> {
             "expected 858 payload bytes, got {payload_length}"
         )));
     }
-    Creature::from_bytes(&data[offset..end])
+    let creature = Creature::from_bytes(&data[offset..end])?;
+    if !creature.is_valid() {
+        return Err(CoreError::InvalidCard("invalid creature data".into()));
+    }
+    Ok(creature)
 }

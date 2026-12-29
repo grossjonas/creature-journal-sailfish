@@ -8,6 +8,7 @@ Page {
     property var settings: journalBridge.settings()
     property string statusText: ""
     property string pendingImportPath: ""
+    property string pendingExportPath: ""
     property bool ready: false
 
     function updateSetting(key, value) {
@@ -21,7 +22,7 @@ Page {
             settings = response.result
             statusText = ""
         } else {
-            statusText = response.error || qsTr("Could not save setting")
+            statusText = qsTranslate("Errors", response.error) || qsTr("Could not save setting")
         }
     }
 
@@ -29,11 +30,22 @@ Page {
         if (!path) {
             return
         }
+        pendingExportPath = path
+        if (settings.sync_with_creaturedex === false) {
+            performExport(path)
+        } else {
+            statusText = qsTr("Syncing before export ...")
+            syncService.sync()
+        }
+    }
+
+    function performExport(path) {
+        pendingExportPath = ""
         var response = journalBridge.exportJournal(path)
         if (response.ok) {
             statusText = qsTr("Backup saved: %1").arg(response.path)
         } else {
-            statusText = response.error || qsTr("Export failed")
+            statusText = qsTranslate("Errors", response.error) || qsTr("Export failed")
         }
     }
 
@@ -43,7 +55,7 @@ Page {
             settings = journalBridge.settings()
             statusText = qsTr("%1 creatures imported").arg(response.result.count)
         } else {
-            statusText = response.error || qsTr("Import failed")
+            statusText = qsTranslate("Errors", response.error) || qsTr("Import failed")
         }
     }
 
@@ -183,10 +195,17 @@ Page {
     Connections {
         target: syncService
         onSyncFinished: function(reported, failed) {
-            page.statusText = qsTr("Sync: %1 reported, %2 failed").arg(reported).arg(failed)
+            if (page.pendingExportPath.length > 0) {
+                page.performExport(page.pendingExportPath)
+            } else {
+                page.statusText = qsTr("Sync: %1 reported, %2 failed").arg(reported).arg(failed)
+            }
         }
         onSyncFailed: function(message) {
-            page.statusText = message
+            if (page.pendingExportPath.length > 0) {
+                page.pendingExportPath = ""
+            }
+            page.statusText = qsTranslate("Errors", message)
         }
     }
 

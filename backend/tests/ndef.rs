@@ -1,6 +1,6 @@
 mod common;
 
-use common::card;
+use common::{card, card_bytes};
 use creature_journal_core::creature_from_ndef;
 
 fn ndef_record(payload: &[u8], record_type: &[u8]) -> Vec<u8> {
@@ -19,6 +19,16 @@ fn parses_creature_card_ndef_record() {
     assert_eq!(creature.name(), "Bill Cyber");
     assert_eq!(creature.creature_id_hex(), "D08C");
     assert_eq!(creature.to_bytes(), payload);
+}
+
+#[test]
+fn rejects_unknown_creature_types() {
+    let mut payload = card_bytes("Unknown", 0xFF, 0xD08C, 0x01, "hello");
+    let data = ndef_record(&payload, b"mysteryhack.com:cc1");
+    assert!(creature_from_ndef(&data).is_err());
+    payload[2] = 0x03;
+    let valid = ndef_record(&payload, b"mysteryhack.com:cc1");
+    assert!(creature_from_ndef(&valid).is_ok());
 }
 
 #[test]

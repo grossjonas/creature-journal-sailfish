@@ -104,6 +104,12 @@ QVariantMap PlayerService::player() const
     if (!result.contains(QStringLiteral("team_name")) && result.contains(QStringLiteral("team"))) {
         result.insert(QStringLiteral("team_name"), result.value(QStringLiteral("team")));
     }
+    if (result.contains(QStringLiteral("team_card"))) {
+        const QVariantMap details = m_journal->creatureDetails(result.value(QStringLiteral("team_card")).toMap());
+        if (details.value(QStringLiteral("ok")).toBool()) {
+            result.insert(QStringLiteral("team_card"), details.value(QStringLiteral("result")));
+        }
+    }
     return result;
 }
 
