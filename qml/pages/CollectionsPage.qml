@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components" as Components
+import "../components/Navigation.js" as Navigation
 
 Page {
     id: page
@@ -17,6 +18,13 @@ Page {
             }
         }
         collections = result
+    }
+
+    function selectTab(target) {
+        var action = Navigation.showTab(pageStack, target, function(url) { return Qt.resolvedUrl(url) })
+        if (action === "scan") {
+            nfcScanner.scan()
+        }
     }
 
     function info(reference) {
@@ -66,11 +74,12 @@ Page {
     SilicaListView {
         id: list
         anchors.fill: parent
+        anchors.bottomMargin: tabBar.height
         model: page.collections
         header: Column {
             width: list.width
             PageHeader {
-                title: qsTr("Collections")
+                title: qsTr("Collections") + " (" + page.collections.length + ")"
             }
             Label {
                 x: Theme.horizontalPageMargin
@@ -167,6 +176,13 @@ Page {
         }
     }
 
+    Components.AppTabBar {
+        id: tabBar
+        anchors.bottom: parent.bottom
+        currentPage: "CollectionsPage.qml"
+        onTabSelected: page.selectTab(target)
+    }
+
     Connections {
         target: journalBridge
         onJournalChanged: page.reload()
@@ -179,14 +195,14 @@ Page {
         target: collectionCache
         onCollectionChanged: page.reload()
         onFetchFailed: function(slug, message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
     }
     Connections {
         target: syncService
         onSyncFinished: page.reload()
         onSyncFailed: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
     }
 }

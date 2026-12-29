@@ -223,6 +223,32 @@ impl Creature {
         Value::Object(object)
     }
 
+    pub fn to_detail_json(&self) -> Value {
+        let mut value = self.to_json();
+        let object = value.as_object_mut().expect("creature JSON is an object");
+        object.insert("creature_id_hex".into(), json!(self.creature_id_hex()));
+        object.insert("event_id_hex".into(), json!(self.event_id_hex()));
+        object.insert("card_type".into(), json!(self.card_type));
+        object.insert("resolved_type_id".into(), json!(self.card_type().id));
+        object.insert("name".into(), json!(self.name()));
+        object.insert("trait1".into(), json!(self.trait1()));
+        object.insert("trait2".into(), json!(self.trait2()));
+        object.insert("trait3".into(), json!(self.trait3()));
+        object.insert("secret".into(), json!(self.secret_str()));
+        object.insert("type".into(), json!(self.card_type().name));
+        object.insert("type_icon".into(), json!(self.card_type().icon.clone()));
+        object.insert("sprite_data".into(), json!(BASE64.encode(&self.sprite)));
+        object.insert("type_color".into(), json!(self.card_type().color.clone()));
+        object.insert(
+            "text_color".into(),
+            json!(self.card_type().text_color.clone()),
+        );
+        object.insert("palette".into(), json!(self.card_type().palette.clone()));
+        object.insert("is_team_card".into(), json!(self.is_team_card()));
+        object.insert("is_valid".into(), json!(self.is_valid()));
+        value
+    }
+
     pub fn from_json(value: &Value) -> Result<Self, CoreError> {
         let object = value
             .as_object()

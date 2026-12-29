@@ -14,7 +14,7 @@ Rectangle {
     height: 38 * pixelSize
     radius: 2 * pixelSize
     color: typeColor
-    opacity: blurred ? 0.45 : 1.0
+    opacity: blurred ? 0.35 : 1.0
 
     Canvas {
         id: canvas
@@ -27,11 +27,15 @@ Rectangle {
                 spriteData: preview.spriteData,
                 palette: preview.palette
             })
+            if (preview.blurred) {
+                Renderer.applyWashedOut(context, canvas.width, canvas.height, preview.pixelSize, false)
+            }
         }
     }
 
     onSpriteDataChanged: canvas.requestPaint()
     onPaletteChanged: canvas.requestPaint()
     onPixelSizeChanged: canvas.requestPaint()
+    onBlurredChanged: canvas.requestPaint()
     Component.onCompleted: canvas.requestPaint()
 }

@@ -76,6 +76,10 @@
         <source>Update collection</source>
         <translation>Update collection</translation>
     </message>
+    <message>
+        <source>Collection not found</source>
+        <translation>Collection not found</translation>
+    </message>
 </context>
 <context>
     <name>CollectionsPage.qml</name>
@@ -286,6 +290,14 @@
         <source>View in Creaturedex</source>
         <translation>View in Creaturedex</translation>
     </message>
+    <message>
+        <source>Discard unsaved card?</source>
+        <translation>Discard unsaved card?</translation>
+    </message>
+    <message>
+        <source>Your unsaved card will be lost.</source>
+        <translation>Your unsaved card will be lost.</translation>
+    </message>
 </context>
 <context>
     <name>FirstPage.qml</name>
@@ -452,6 +464,10 @@
         <source>Verified</source>
         <translation>Verified</translation>
     </message>
+    <message>
+        <source>Join team %1?</source>
+        <translation>Join team %1?</translation>
+    </message>
 </context>
 <context>
     <name>MorePage.qml</name>
@@ -486,6 +502,22 @@
     <message>
         <source>Sync: %1 reported, %2 failed</source>
         <translation>Sync: %1 reported, %2 failed</translation>
+    </message>
+    <message>
+        <source>Creaturedex</source>
+        <translation>Creaturedex</translation>
+    </message>
+    <message>
+        <source>Feedback</source>
+        <translation>Feedback</translation>
+    </message>
+    <message>
+        <source>News</source>
+        <translation>News</translation>
+    </message>
+    <message>
+        <source>Sketchbook</source>
+        <translation>Sketchbook</translation>
     </message>
 </context>
 <context>
@@ -637,6 +669,10 @@
         <source>Verified: %1</source>
         <translation>Verified: %1</translation>
     </message>
+    <message>
+        <source>Playing since: %1</source>
+        <translation>Playing since: %1</translation>
+    </message>
 </context>
 <context>
     <name>SettingsPage.qml</name>
@@ -723,6 +759,312 @@
     <message>
         <source>The backup contains your journal and player account data.</source>
         <translation>The backup contains your journal and player account data.</translation>
+    </message>
+    <message>
+        <source>Syncing before export ...</source>
+        <translation>Syncing before export ...</translation>
+    </message>
+</context>
+<context>
+    <name>Errors</name>
+    <message>
+        <source>ALTCHA challenge is not an object</source>
+        <translation>ALTCHA challenge is not an object</translation>
+    </message>
+    <message>
+        <source>ALTCHA challenge unsolved</source>
+        <translation>ALTCHA challenge unsolved</translation>
+    </message>
+    <message>
+        <source>Backup is empty</source>
+        <translation>Backup is empty</translation>
+    </message>
+    <message>
+        <source>Card image is empty</source>
+        <translation>Card image is empty</translation>
+    </message>
+    <message>
+        <source>Could not create picture directory</source>
+        <translation>Could not create picture directory</translation>
+    </message>
+    <message>
+        <source>Could not finalize backup</source>
+        <translation>Could not finalize backup</translation>
+    </message>
+    <message>
+        <source>Could not save collection reference</source>
+        <translation>Could not save collection reference</translation>
+    </message>
+    <message>
+        <source>Could not save collections</source>
+        <translation>Could not save collections</translation>
+    </message>
+    <message>
+        <source>Could not save player</source>
+        <translation>Could not save player</translation>
+    </message>
+    <message>
+        <source>Could not save player profile</source>
+        <translation>Could not save player profile</translation>
+    </message>
+    <message>
+        <source>Could not write backup</source>
+        <translation>Could not write backup</translation>
+    </message>
+    <message>
+        <source>Creature not found</source>
+        <translation>Creature not found</translation>
+    </message>
+    <message>
+        <source>Empty NDEF record</source>
+        <translation>Empty NDEF record</translation>
+    </message>
+    <message>
+        <source>Export directory does not exist</source>
+        <translation>Export directory does not exist</translation>
+    </message>
+    <message>
+        <source>Invalid challenge response</source>
+        <translation>Invalid challenge response</translation>
+    </message>
+    <message>
+        <source>Invalid collection response</source>
+        <translation>Invalid collection response</translation>
+    </message>
+    <message>
+        <source>Invalid discovery response</source>
+        <translation>Invalid discovery response</translation>
+    </message>
+    <message>
+        <source>Invalid events response</source>
+        <translation>Invalid events response</translation>
+    </message>
+    <message>
+        <source>Invalid favourite response</source>
+        <translation>Invalid favourite response</translation>
+    </message>
+    <message>
+        <source>Invalid journal link response</source>
+        <translation>Invalid journal link response</translation>
+    </message>
+    <message>
+        <source>Invalid player response</source>
+        <translation>Invalid player response</translation>
+    </message>
+    <message>
+        <source>Invalid registration response</source>
+        <translation>Invalid registration response</translation>
+    </message>
+    <message>
+        <source>Invalid rename response</source>
+        <translation>Invalid rename response</translation>
+    </message>
+    <message>
+        <source>Invalid response</source>
+        <translation>Invalid response</translation>
+    </message>
+    <message>
+        <source>Invalid team card</source>
+        <translation>Invalid team card</translation>
+    </message>
+    <message>
+        <source>JOURNAL_ALREADY_LINKED</source>
+        <translation>JOURNAL_ALREADY_LINKED</translation>
+    </message>
+    <message>
+        <source>JOURNAL_CLAIMED</source>
+        <translation>JOURNAL_CLAIMED</translation>
+    </message>
+    <message>
+        <source>NDEF length overflow</source>
+        <translation>NDEF length overflow</translation>
+    </message>
+    <message>
+        <source>NFC D-Bus request failed</source>
+        <translation>NFC D-Bus request failed</translation>
+    </message>
+    <message>
+        <source>NFC scan timed out</source>
+        <translation>NFC scan timed out</translation>
+    </message>
+    <message>
+        <source>NO_CONNECTION: </source>
+        <translation>NO_CONNECTION: </translation>
+    </message>
+    <message>
+        <source>No NDEF records found</source>
+        <translation>No NDEF records found</translation>
+    </message>
+    <message>
+        <source>No NFC adapters found</source>
+        <translation>No NFC adapters found</translation>
+    </message>
+    <message>
+        <source>No export directory selected</source>
+        <translation>No export directory selected</translation>
+    </message>
+    <message>
+        <source>No player registered</source>
+        <translation>No player registered</translation>
+    </message>
+    <message>
+        <source>No response</source>
+        <translation>No response</translation>
+    </message>
+    <message>
+        <source>No scanned card</source>
+        <translation>No scanned card</translation>
+    </message>
+    <message>
+        <source>Registration failed</source>
+        <translation>Registration failed</translation>
+    </message>
+    <message>
+        <source>Scanned card is empty</source>
+        <translation>Scanned card is empty</translation>
+    </message>
+    <message>
+        <source>Sync already running</source>
+        <translation>Sync already running</translation>
+    </message>
+    <message>
+        <source>TIMEOUT</source>
+        <translation>TIMEOUT</translation>
+    </message>
+    <message>
+        <source>Team join failed</source>
+        <translation>Team join failed</translation>
+    </message>
+    <message>
+        <source>collection entry is not an object</source>
+        <translation>collection entry is not an object</translation>
+    </message>
+    <message>
+        <source>collection is not an object</source>
+        <translation>collection is not an object</translation>
+    </message>
+    <message>
+        <source>creature is not an object</source>
+        <translation>creature is not an object</translation>
+    </message>
+    <message>
+        <source>creature not found</source>
+        <translation>creature not found</translation>
+    </message>
+    <message>
+        <source>invalid collection</source>
+        <translation>invalid collection</translation>
+    </message>
+    <message>
+        <source>invalid creature data</source>
+        <translation>invalid creature data</translation>
+    </message>
+    <message>
+        <source>invalid discovery status</source>
+        <translation>invalid discovery status</translation>
+    </message>
+    <message>
+        <source>invalid trait</source>
+        <translation>invalid trait</translation>
+    </message>
+    <message>
+        <source>missing ALTCHA algorithm</source>
+        <translation>missing ALTCHA algorithm</translation>
+    </message>
+    <message>
+        <source>missing ALTCHA challenge</source>
+        <translation>missing ALTCHA challenge</translation>
+    </message>
+    <message>
+        <source>missing ALTCHA maxnumber</source>
+        <translation>missing ALTCHA maxnumber</translation>
+    </message>
+    <message>
+        <source>missing ALTCHA salt</source>
+        <translation>missing ALTCHA salt</translation>
+    </message>
+    <message>
+        <source>missing card</source>
+        <translation>missing card</translation>
+    </message>
+    <message>
+        <source>missing collection slug</source>
+        <translation>missing collection slug</translation>
+    </message>
+    <message>
+        <source>missing creature_id</source>
+        <translation>missing creature_id</translation>
+    </message>
+    <message>
+        <source>missing sprite_data</source>
+        <translation>missing sprite_data</translation>
+    </message>
+    <message>
+        <source>missing traits</source>
+        <translation>missing traits</translation>
+    </message>
+    <message>
+        <source>no creatures</source>
+        <translation>no creatures</translation>
+    </message>
+    <message>
+        <source>no pending discovery</source>
+        <translation>no pending discovery</translation>
+    </message>
+    <message>
+        <source>not a Creature Card</source>
+        <translation>not a Creature Card</translation>
+    </message>
+    <message>
+        <source>not an object</source>
+        <translation>not an object</translation>
+    </message>
+    <message>
+        <source>null data</source>
+        <translation>null data</translation>
+    </message>
+    <message>
+        <source>null string</source>
+        <translation>null string</translation>
+    </message>
+    <message>
+        <source>truncated NDEF ID length</source>
+        <translation>truncated NDEF ID length</translation>
+    </message>
+    <message>
+        <source>truncated NDEF payload</source>
+        <translation>truncated NDEF payload</translation>
+    </message>
+    <message>
+        <source>truncated NDEF record</source>
+        <translation>truncated NDEF record</translation>
+    </message>
+    <message>
+        <source>truncated NDEF type</source>
+        <translation>truncated NDEF type</translation>
+    </message>
+</context>
+<context>
+    <name>AppTabBar.qml</name>
+    <message>
+        <source>Player</source>
+        <translation>Player</translation>
+    </message>
+    <message>
+        <source>Creature Journal</source>
+        <translation>Creature Journal</translation>
+    </message>
+    <message>
+        <source>Scan card</source>
+        <translation>Scan card</translation>
+    </message>
+    <message>
+        <source>Collections</source>
+        <translation>Collections</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>More</translation>
     </message>
 </context>
 </TS>

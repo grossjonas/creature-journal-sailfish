@@ -72,6 +72,21 @@ assert.strictEqual(grid.layout(400, 4).columns, 4);
 assert.strictEqual(grid.layout(320, 4).columns, 3);
 assert(grid.layout(0, 4).gridWidth > 0);
 
+const navigation = loadJs('qml/components/Navigation.js');
+const tabStack = {
+    depth: 3,
+    pushed: [],
+    pop: () => { tabStack.depth -= 1; },
+    push: url => { tabStack.pushed.push(url); tabStack.depth += 1; }
+};
+assert.strictEqual(navigation.showTab(tabStack, 'PlayerPage.qml', value => value), '');
+assert.strictEqual(tabStack.depth, 2);
+assert.deepStrictEqual(tabStack.pushed, ['PlayerPage.qml']);
+assert.strictEqual(navigation.showTab(tabStack, 'scan', value => value), 'scan');
+assert.strictEqual(tabStack.pushed.length, 1);
+assert.strictEqual(navigation.showTab(tabStack, 'JournalPage.qml', value => value), '');
+assert.strictEqual(tabStack.pushed.length, 1);
+
 const card = loadJs('qml/components/CreatureCard.js');
 const sprite = Buffer.alloc(722);
 sprite[0] = 0xab;
@@ -86,11 +101,40 @@ const context = {
 card.paintCard(context, { pixelSize: 1, spriteData: sprite.toString('base64'), palette, traits: [] });
 assert.strictEqual(calls.length, 1445);
 assert.deepStrictEqual(calls[0].args, [2, 2, 1, 1]);
-assert.deepStrictEqual(calls[1].args, [2, 3, 1, 1]);
+assert.deepStrictEqual(calls[1].args, [3, 2, 1, 1]);
+assert.deepStrictEqual(calls[38].args, [2, 3, 1, 1]);
 calls.length = 0;
 card.paintSprite(context, { pixelSize: 1, spriteData: sprite.toString('base64'), palette, frame: 0 });
 assert.strictEqual(calls.length, 1444);
 assert.deepStrictEqual(calls[0].args, [0, 0, 1, 1]);
+assert.deepStrictEqual(calls[1].args, [1, 0, 1, 1]);
+
+let iconStrokes = 0;
+const iconContext = {
+    save: () => {}, restore: () => {}, beginPath: () => {}, moveTo: () => {},
+    lineTo: () => {}, closePath: () => {}, stroke: () => { iconStrokes += 1; }
+};
+for (const icon of ['file-neutral', 'sitemap', 'bolt', 'leaf', 'mountain', 'ghost', 'moon', 'sparkles', 'sword', 'shield']) {
+    card.drawIcon(iconContext, icon, 10, 10, 10, '#ffffff');
+}
+assert(iconStrokes >= 10);
+
+const grayContext = {
+    data: new Uint8ClampedArray([255, 0, 0, 123]),
+    getImageData: () => ({ data: grayContext.data }),
+    putImageData: image => { grayContext.data = new Uint8ClampedArray(image.data); }
+};
+card.applyWashedOut(grayContext, 1, 1, 1, false);
+assert.strictEqual(grayContext.data[0], 54);
+assert.strictEqual(grayContext.data[1], 54);
+assert.strictEqual(grayContext.data[2], 54);
+assert.strictEqual(grayContext.data[3], 123);
+const blurInput = new Uint8ClampedArray([
+    255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255
+]);
+const blurred = card.blurredPixels(blurInput, 3, 1, 1);
+assert.notDeepStrictEqual(Array.from(blurred), Array.from(blurInput));
+for (let i = 3; i < blurred.length; i += 4) assert.strictEqual(blurred[i], 255);
 
 const links = loadJs('qml/components/CreatureLinks.js');
 assert.strictEqual(links.normalizedUrl(' youtu.be/abc_123 '), 'https://youtu.be/abc_123');
@@ -143,6 +187,39 @@ vm.createContext(onboarding);
 vm.runInContext(extract(onboardingSource, 'finish'), onboarding);
 onboarding.finish();
 assert.strictEqual(onboarding.popped, true);
+
+const creatureSource = fs.readFileSync('qml/pages/CreaturePage.qml', 'utf8');
+const detail = {
+    page: { preview: false },
+    creature: { found: [
+        { timestamp: 100, sync: 'counted', event_id: 'OLD' },
+        { timestamp: 200, sync: 'pending' },
+        { timestamp: 300, sync: 'counted', event_id: 'NEW' }
+    ] }
+};
+vm.createContext(detail);
+vm.runInContext(extract(creatureSource, 'foundDiscoveries'), detail);
+assert.deepStrictEqual(Array.from(detail.foundDiscoveries(), entry => entry.event_id), ['NEW', 'OLD']);
+detail.creature.found = [{ timestamp: 400, sync: 'pending' }];
+assert.strictEqual(detail.foundDiscoveries()[0].timestamp, 400);
+detail.page.preview = true;
+assert(detail.foundDiscoveries()[0].timestamp > 0);
+
+const playerSource = fs.readFileSync('qml/pages/PlayerPage.qml', 'utf8');
+const profile = {
+    player: { registered_at: 0, team_card: { creature_id_hex: 'D08C' } },
+    Qt: { resolvedUrl: value => value, formatDateTime: () => '2026-01-02' },
+    qsTr: text => ({ arg: value => text.replace('%1', value) }),
+    pageStack: { push: (url, properties) => { profile.pushed = { url, properties }; } }
+};
+vm.createContext(profile);
+vm.runInContext(extract(playerSource, 'registeredLabel'), profile);
+vm.runInContext(extract(playerSource, 'openTeamCard'), profile);
+assert.strictEqual(profile.registeredLabel(), '');
+profile.player.registered_at = 1;
+assert.strictEqual(profile.registeredLabel(), 'Playing since: 2026-01-02');
+profile.openTeamCard();
+assert.strictEqual(profile.pushed.properties.creature.creature_id_hex, 'D08C');
 
 const collectionSource = fs.readFileSync('qml/pages/CollectionsPage.qml', 'utf8');
 const entryA = { creature_id: 'A', sprite_data: 'QQ==', palette: [], type_color: '#111111' };
@@ -200,4 +277,6 @@ for (const file of qmlFiles) {
 }
 assert(germanCatalog['OnboardingPage.qml']['Welcome to Creature Journal!']);
 assert(germanCatalog['OnboardingPage.qml']['Privacy']);
+assert.strictEqual(germanCatalog.Errors['NFC scan timed out'], 'Zeitüberschreitung beim NFC-Scan');
+assert.strictEqual(englishCatalog.Errors['NFC scan timed out'], 'NFC scan timed out');
 console.log('QML logic, onboarding, scan flow, and translation catalogs: ok');

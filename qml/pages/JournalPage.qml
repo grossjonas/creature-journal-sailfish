@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import "../components" as Components
 import "../components/AlbumLogic.js" as AlbumLogic
 import "../components/CreatureLinks.js" as CreatureLinks
+import "../components/Navigation.js" as Navigation
 
 Page {
     id: page
@@ -123,6 +124,13 @@ Page {
         applyView()
     }
 
+    function selectTab(target) {
+        var action = Navigation.showTab(pageStack, target, function(url) { return Qt.resolvedUrl(url) })
+        if (action === "scan") {
+            nfcScanner.scan()
+        }
+    }
+
     function setSortCriteria(criteria) {
         var previous = sortCriteria
         sortCriteria = criteria
@@ -133,7 +141,7 @@ Page {
         if (!response.ok) {
             sortCriteria = previous
             applyView()
-            status.text = response.error || qsTr("Could not save setting")
+            status.text = qsTranslate("Errors", response.error) || qsTr("Could not save setting")
         }
     }
 
@@ -246,6 +254,7 @@ Page {
     SilicaFlickable {
         id: list
         anchors.fill: parent
+        anchors.bottomMargin: tabBar.height
         contentHeight: headerColumn.height + cardFlow.height + Theme.paddingLarge
         Column {
             id: headerColumn
@@ -253,7 +262,7 @@ Page {
             spacing: Theme.paddingLarge
 
             PageHeader {
-                title: page.albumTitle || qsTr("Creature Journal")
+                title: (page.albumTitle || qsTr("Creature Journal")) + (page.albumTitle ? "" : " (" + creatures.length + ")")
             }
             TextField {
                 id: searchField
@@ -356,13 +365,20 @@ Page {
 
     Label {
         id: status
-        anchors.bottom: parent.bottom
+        anchors.bottom: tabBar.top
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width - 2 * Theme.horizontalPageMargin
         horizontalAlignment: Text.AlignHCenter
         color: Theme.secondaryHighlightColor
         visible: text.length > 0
         wrapMode: Text.WordWrap
+    }
+
+    Components.AppTabBar {
+        id: tabBar
+        anchors.bottom: parent.bottom
+        currentPage: "JournalPage.qml"
+        onTabSelected: page.selectTab(target)
     }
 
     Connections {
@@ -407,16 +423,12 @@ Page {
         }
         onTeamCardScanned: function(creature) {
             closeScanDialog()
-            if (!creature.verified && settings.scan_unverified !== true) {
-                confirmScan(2, creature)
-            } else {
-                joinTeam(creature)
-            }
+            confirmScan(2, creature)
         }
         onScanFailed: function(message) {
             closeScanDialog()
             openAfterSave = false
-            status.text = message
+            status.text = qsTranslate("Errors", message)
         }
     }
 
@@ -429,10 +441,10 @@ Page {
             pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: card })
         }
         onPlayerError: function(message) {
-            status.text = message
+            status.text = qsTranslate("Errors", message)
         }
         onRegistrationFailed: function(message) {
-            status.text = message
+            status.text = qsTranslate("Errors", message)
         }
     }
 
@@ -444,7 +456,7 @@ Page {
             status.text = qsTr("Sync: %1 reported, %2 failed").arg(reported).arg(failed)
         }
         onSyncFailed: function(message) {
-            status.text = message
+            status.text = qsTranslate("Errors", message)
         }
     }
 
@@ -514,7 +526,9 @@ Page {
                         x: Theme.horizontalPageMargin
                         width: parent.width - 2 * Theme.horizontalPageMargin
                         text: page.pendingScanAction === 2
-                            ? qsTr("This team card has an invalid signature. Join its team anyway?")
+                            ? (page.pendingScanCreature.verified
+                                ? qsTr("Join team %1?").arg(page.pendingScanCreature.name || page.pendingScanCreature.creature_id_hex)
+                                : qsTr("This team card has an invalid signature. Join its team anyway?"))
                             : qsTr("This card has an invalid signature. Save it anyway?")
                         wrapMode: Text.WordWrap
                     }
@@ -529,7 +543,7 @@ Page {
                 page.pendingScanAction = 0
             }
             onRejected: {
-                if (page.pendingScanAction === 1) {
+                if (page.pendingScanAction === 1 || page.pendingScanAction === 2) {
                     nfcScanner.discardScannedCard()
                 }
                 page.pendingScanAction = 0

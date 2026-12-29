@@ -1,5 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components" as Components
+import "../components/Navigation.js" as Navigation
 
 Page {
     id: page
@@ -11,8 +13,16 @@ Page {
         events = entries || []
     }
 
+    function selectTab(target) {
+        var action = Navigation.showTab(pageStack, target, function(url) { return Qt.resolvedUrl(url) })
+        if (action === "scan") {
+            nfcScanner.scan()
+        }
+    }
+
     SilicaFlickable {
         anchors.fill: parent
+        anchors.bottomMargin: tabBar.height
         contentHeight: column.height
 
         Column {
@@ -22,6 +32,26 @@ Page {
 
             PageHeader {
                 title: qsTr("More")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Creaturedex")
+                onClicked: Qt.openUrlExternally("https://creaturecards.de")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Sketchbook")
+                onClicked: Qt.openUrlExternally("https://creaturecards.de/sketch")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("News")
+                onClicked: Qt.openUrlExternally("https://chaos.social/@mysteryhack")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Feedback")
+                onClicked: Qt.openUrlExternally("https://creaturecards.de/feedback")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -66,14 +96,14 @@ Page {
                 color: Theme.secondaryHighlightColor
                 wrapMode: Text.WordWrap
             }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: page.width - 2 * Theme.horizontalPageMargin
-                text: qsTr("Creature Cards: https://creaturecards.de")
-                color: Theme.secondaryColor
-                wrapMode: Text.WordWrap
-            }
         }
+    }
+
+    Components.AppTabBar {
+        id: tabBar
+        anchors.bottom: parent.bottom
+        currentPage: "MorePage.qml"
+        onTabSelected: page.selectTab(target)
     }
 
     Component.onCompleted: page.updateEvents(eventCache.events())
@@ -84,7 +114,7 @@ Page {
             page.statusText = qsTr("Sync: %1 reported, %2 failed").arg(reported).arg(failed)
         }
         onSyncFailed: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
     }
 
@@ -98,7 +128,7 @@ Page {
             page.statusText = qsTr("Loading events ...")
         }
         onFetchFailed: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
     }
 }

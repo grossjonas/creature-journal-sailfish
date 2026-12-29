@@ -84,6 +84,8 @@ impl CollectionEntry {
             "type_color".into(),
             json!(self.creature_type().color.clone()),
         );
+        object.insert("type_icon".into(), json!(self.creature_type().icon.clone()));
+        object.insert("type_id".into(), json!(self.creature_type().id));
         object.insert(
             "text_color".into(),
             json!(self.creature_type().text_color.clone()),

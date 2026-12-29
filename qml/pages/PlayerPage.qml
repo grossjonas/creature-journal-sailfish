@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components" as Components
 import "../components/AlbumLogic.js" as AlbumLogic
+import "../components/Navigation.js" as Navigation
 
 Page {
     id: page
@@ -14,6 +15,13 @@ Page {
     function reload() {
         creatures = journalBridge.list()
         statistics = AlbumLogic.buildStatistics(creatures, eventCache)
+    }
+
+    function selectTab(target) {
+        var action = Navigation.showTab(pageStack, target, function(url) { return Qt.resolvedUrl(url) })
+        if (action === "scan") {
+            nfcScanner.scan()
+        }
     }
 
     function openAlbum(album) {
@@ -61,8 +69,22 @@ Page {
         return event.label || event.name || event.event_id
     }
 
+    function registeredLabel() {
+        if (!player.registered_at) {
+            return ""
+        }
+        return qsTr("Playing since: %1").arg(Qt.formatDateTime(new Date(player.registered_at), "yyyy-MM-dd"))
+    }
+
+    function openTeamCard() {
+        if (player.team_card && player.team_card.creature_id_hex) {
+            pageStack.push(Qt.resolvedUrl("CreaturePage.qml"), { creature: player.team_card })
+        }
+    }
+
     SilicaFlickable {
         anchors.fill: parent
+        anchors.bottomMargin: tabBar.height
         contentHeight: column.height
 
         Column {
@@ -95,10 +117,27 @@ Page {
                 visible: text.length > 0
                 color: Theme.secondaryColor
             }
+            BackgroundItem {
+                x: Theme.horizontalPageMargin
+                width: page.width - 2 * Theme.horizontalPageMargin
+                height: Theme.itemSizeSmall
+                visible: player.team_name ? true : false
+                enabled: player.team_card && player.team_card.creature_id_hex
+                onClicked: page.openTeamCard()
+                Label {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.paddingLarge
+                    anchors.rightMargin: Theme.paddingLarge
+                    text: player.team_name ? qsTr("Team: %1").arg(player.team_name) : ""
+                    color: Theme.secondaryColor
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.WordWrap
+                }
+            }
             Label {
                 x: Theme.horizontalPageMargin
                 width: page.width - 2 * Theme.horizontalPageMargin
-                text: player.team_name ? qsTr("Team: %1").arg(player.team_name) : ""
+                text: registeredLabel()
                 visible: text.length > 0
                 color: Theme.secondaryColor
             }
@@ -128,6 +167,11 @@ Page {
                 label: qsTr("Username")
                 text: player.username || ""
                 placeholderText: qsTr("Empty restores the generated name")
+                onTextChanged: {
+                    if (text.length > 32) {
+                        text = text.substring(0, 32)
+                    }
+                }
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -220,6 +264,13 @@ Page {
         }
     }
 
+    Components.AppTabBar {
+        id: tabBar
+        anchors.bottom: parent.bottom
+        currentPage: "PlayerPage.qml"
+        onTabSelected: page.selectTab(target)
+    }
+
     Connections {
         target: playerService
         onRegistrationFinished: function(player) {
@@ -227,7 +278,7 @@ Page {
             page.statusText = qsTr("Player registered")
         }
         onRegistrationFailed: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
         onPlayerChanged: function(player) {
             page.player = player
@@ -246,10 +297,10 @@ Page {
             page.statusText = qsTr("Team joined: %1").arg(card.name || card.creature_id_hex)
         }
         onPlayerError: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
         onRefreshFailed: function(message) {
-            page.statusText = message
+            page.statusText = qsTranslate("Errors", message)
         }
     }
 
