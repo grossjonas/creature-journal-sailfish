@@ -22,7 +22,7 @@ int main(int argc, char* argv[])
         ? QStringLiteral("de")
         : QStringLiteral("en");
     if (translator.load(QStringLiteral("creature-journal-sailfish_") + language + QStringLiteral(".qm"),
-            SailfishApp::pathTo(QStringLiteral("translations")))) {
+            SailfishApp::pathTo(QStringLiteral("translations")).toLocalFile()) {
         application->installTranslator(&translator);
     }
     QQuickView* view = SailfishApp::createView();
