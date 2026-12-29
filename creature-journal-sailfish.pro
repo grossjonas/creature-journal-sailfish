@@ -20,6 +20,15 @@ SOURCES += \
     src/player_service.cpp \
     src/sync_service.cpp
 
+HEADERS += \
+    src/api_client.h \
+    src/collection_cache.h \
+    src/event_cache.h \
+    src/journal_bridge.h \
+    src/nfc_scanner.h \
+    src/player_service.h \
+    src/sync_service.h
+
 LIBS += $$RUST_LIB -ldl -lpthread -lm -lrt
 
 TRANSLATIONS += \
