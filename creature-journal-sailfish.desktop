@@ -5,7 +5,7 @@ Name=Creature Journal
 Icon=creature-journal-sailfish
 Exec=creature-journal-sailfish
 
-[X-SailJail]
+[X-Sailjail]
 OrganizationName=org.grossjonas
 ApplicationName=creature-journal-sailfish
-Permissions=Internet;Pictures;
+Permissions=Internet;Pictures;NFC;
