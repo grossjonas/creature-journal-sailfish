@@ -384,6 +384,7 @@ Page {
     Connections {
         target: nfcScanner
         onScanStarted: {
+            console.log("JournalPage: onScanStarted")
             previewOpen = false
             openAfterSave = false
             scanDialogOpen = true
@@ -426,6 +427,7 @@ Page {
             confirmScan(2, creature)
         }
         onScanFailed: function(message) {
+            console.log("JournalPage: onScanFailed: " + message)
             closeScanDialog()
             openAfterSave = false
             status.text = qsTranslate("Errors", message)

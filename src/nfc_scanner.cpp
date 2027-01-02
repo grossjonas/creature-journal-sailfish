@@ -11,6 +11,7 @@
 #include <QDBusPendingCall>
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
+#include <QDebug>
 #include <QTimer>
 #include <memory>
 
@@ -95,7 +96,9 @@ NfcScanner::NfcScanner(JournalBridge* journal, QObject* parent)
 
 void NfcScanner::scan()
 {
+    qDebug() << "NfcScanner::scan()";
     if (m_scanning) {
+        qDebug() << "NfcScanner::scan() already in progress";
         return;
     }
     stop();
@@ -170,6 +173,7 @@ void NfcScanner::call(QDBusAbstractInterface* interface, const QString& method,
 
 void NfcScanner::requestAdapters(quint64 generation)
 {
+    qDebug() << "NfcScanner::requestAdapters()";
     m_daemon = new QDBusInterface(NFC_SERVICE, QStringLiteral("/"), NFC_DAEMON_INTERFACE,
         QDBusConnection::systemBus(), this);
     call(m_daemon, QStringLiteral("GetAdapters"), QVariantList(),
@@ -178,14 +182,17 @@ void NfcScanner::requestAdapters(quint64 generation)
                 return;
             }
             if (!replyOk(message)) {
+                qDebug() << "NfcScanner::requestAdapters() error" << replyError(message);
                 fail(replyError(message));
                 return;
             }
             const QList<QDBusObjectPath> adapters = pathsFrom(argument(message, 0));
             if (adapters.isEmpty()) {
+                qDebug() << "NfcScanner::requestAdapters() no adapters";
                 fail(QStringLiteral("No NFC adapters found"));
                 return;
             }
+            qDebug() << "NfcScanner::requestAdapters() adapters:" << adapters.size();
             m_adapter = new QDBusInterface(NFC_SERVICE, adapters.first().path(),
                 NFC_ADAPTER_INTERFACE, QDBusConnection::systemBus(), this);
             m_pollTimer->start();
@@ -195,6 +202,7 @@ void NfcScanner::requestAdapters(quint64 generation)
 
 void NfcScanner::pollTags(quint64 generation)
 {
+    qDebug() << "NfcScanner::pollTags()";
     if (!active(generation) || !m_adapter || m_polling) {
         return;
     }
@@ -206,6 +214,7 @@ void NfcScanner::pollTags(quint64 generation)
             }
             m_polling = false;
             if (!replyOk(message)) {
+                qDebug() << "NfcScanner::pollTags() error" << replyError(message);
                 fail(replyError(message));
                 return;
             }
@@ -213,6 +222,7 @@ void NfcScanner::pollTags(quint64 generation)
             if (tags.isEmpty()) {
                 return;
             }
+            qDebug() << "NfcScanner::pollTags() tags:" << tags.size();
             m_pollTimer->stop();
             readTag(tags.first().path(), generation);
         });
@@ -282,20 +292,24 @@ void NfcScanner::readCounter(quint64 generation)
 
 void NfcScanner::readData(quint64 generation)
 {
+    qDebug() << "NfcScanner::readData()";
     call(m_ndef, QStringLiteral("GetRawData"), QVariantList(),
         [this, generation](const QDBusMessage& message) {
             if (!active(generation)) {
                 return;
             }
             if (!replyOk(message)) {
+                qDebug() << "NfcScanner::readData() error" << replyError(message);
                 fail(replyError(message));
                 return;
             }
             const QByteArray data = bytesFrom(argument(message, 0));
             if (data.isEmpty()) {
+                qDebug() << "NfcScanner::readData() empty record";
                 fail(QStringLiteral("Empty NDEF record"));
                 return;
             }
+            qDebug() << "NfcScanner::readData() bytes:" << data.size();
             finishCard(data);
         });
 }
@@ -328,6 +342,7 @@ void NfcScanner::finishCard(const QByteArray& data)
 
 void NfcScanner::fail(const QString& message)
 {
+    qDebug() << "NfcScanner::fail()" << message;
     if (!m_scanning) {
         return;
     }
