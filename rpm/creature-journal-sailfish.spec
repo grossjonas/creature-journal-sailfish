@@ -1,6 +1,6 @@
 Name:           creature-journal-sailfish
 Summary:        Creature Journal for Sailfish OS
-Version:        0.1.3
+Version:        0.1.4
 Release:        1
 License:        GPL-3.0
 URL:            https://github.com/grossjonas/creature-journal-sailfish
